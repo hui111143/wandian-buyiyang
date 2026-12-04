@@ -4,6 +4,7 @@
  */
 
 import { icon } from './icons.js';
+import { setStaticMarkup } from './dom.js';
 
 const ICONS = {
   default: 'info',
@@ -41,7 +42,8 @@ export function toast(message, options = {}) {
   const node = document.createElement('div');
   node.className = `toast toast--${type}`;
   node.setAttribute('role', type === 'error' ? 'alert' : 'status');
-  node.innerHTML = icon(ICONS[type] || ICONS.default);
+  // 图标来自本仓库的常量表，不是用户内容
+  setStaticMarkup(node, icon(ICONS[type] || ICONS.default), 'toast');
 
   const text = document.createElement('span');
   text.textContent = message; // 用户相关内容一律走 textContent

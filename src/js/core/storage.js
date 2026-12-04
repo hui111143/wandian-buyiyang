@@ -193,28 +193,51 @@ export function clearNamespace() {
  * 版本迁移
  * ------------------------------------------------------------------------- */
 
-/** 给迁移函数用的最小读写接口，避免迁移逻辑直接依赖内部细节 */
+/**
+ * 给迁移函数用的最小读写接口。
+ * set() 在写入失败时直接抛错：迁移步骤必须「要么整步成功，要么整体失败」，
+ * 否则写不进去也会被 migrate() 当成已完成，把 schema 版本错误地推进。
+ */
 const migrationApi = {
   get: (key, fallback) => read(key, fallback),
-  set: (key, value) => write(key, value).ok,
   has: (key) => read(key, undefined) !== undefined,
   remove,
+  set(key, value) {
+    const result = write(key, value);
+    if (!result.ok) {
+      const error = new Error(`迁移写入失败：${key}（${result.error}）`);
+      error.code = result.error || 'unknown';
+      throw error;
+    }
+    return true;
+  },
 };
 
 /**
  * 迁移表：键是要升到的版本号。
  * v1 是第一版基线：确保关键容器存在，且不迁移任何历史数据（本来也没有）。
  * 以后加字段时写 v2，migrate() 会自动把老用户从 1 升到 2。
+ *
+ * 约定：步骤内必须用 api.set() 写入（失败会抛错），
+ *       并且步骤要可重复执行——版本号没记上时下次会重跑。
  */
 const MIGRATIONS = {
   1: (api) => {
-    if (!api.has(KEYS.wheelList)) api.set(KEYS.wheelList, []);
+    if (!api.has(KEYS.wheelList)) {
+      api.set(KEYS.wheelList, []);
+    }
   },
 };
 
 /**
  * 把本地数据升级到 SCHEMA_VERSION。
+ * 只有所有步骤都成功、且版本号写入成功，才算迁移成功；
+ * 任何一步失败都会停在失败的那一版，绝不提前标记完成。
+ *
  * @returns {{ ok: boolean, from: number, to: number, applied: number[], error?: string }}
+ *   from    = 迁移前记录的版本
+ *   to      = 本次结束后实际记录下来的版本（失败时等于 from）
+ *   applied = 本次真正执行过的步骤（版本号没写成功时，下次会重跑）
  */
 export function migrate() {
   const meta = read(KEYS.meta, { schema: 0 }, (value) => !!value && typeof value === 'object');
@@ -231,15 +254,23 @@ export function migrate() {
     if (typeof step !== 'function') continue;
     try {
       step(migrationApi);
+      // 走到这里说明该步骤内所有写入都成功了，才允许记为已应用
       applied.push(version);
-    } catch {
-      return { ok: false, from, to: version - 1, applied, error: 'migration' };
+    } catch (error) {
+      return {
+        ok: false,
+        from,
+        to: version - 1,
+        applied,
+        error: (error && error.code) || 'migration',
+      };
     }
   }
 
   const saved = write(KEYS.meta, { schema: SCHEMA_VERSION, savedAt: Date.now() });
   if (!saved.ok) {
-    return { ok: false, from, to: from, applied: [], error: saved.error };
+    // 数据可能已经写进去了，但版本号没记上：如实报失败，下次重跑（步骤本身可重复执行）
+    return { ok: false, from, to: from, applied, error: saved.error };
   }
 
   return { ok: true, from, to: SCHEMA_VERSION, applied };

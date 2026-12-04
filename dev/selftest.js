@@ -6,8 +6,11 @@
 import { boot } from '/src/js/app.js';
 import { KEYS, clearNamespace, migrate, read, setStorageBackend, write } from '/src/js/core/storage.js';
 import { ICON_NAMES, icon } from '/src/js/core/icons.js';
-import { el } from '/src/js/core/dom.js';
+import { el, setStaticMarkup } from '/src/js/core/dom.js';
 import { toast } from '/src/js/core/toast.js';
+
+// 先显式启动一次，后面的骨架测试才有 DOM 可查（初始化不再靠 import 副作用）
+const app = boot();
 
 const results = [];
 
@@ -136,6 +139,65 @@ test('版本号高于当前程序时不做任何降级', () => {
   equal([res.from, res.to, res.applied], [99, 99, []]);
 });
 
+test('迁移中写入失败时不得标记成功', () => {
+  const fake = createFakeStorage();
+  const originalSetItem = fake.setItem;
+  fake.setItem = (key, value) => {
+    if (key === KEYS.wheelList) {
+      const error = new Error('quota');
+      error.name = 'QuotaExceededError';
+      throw error;
+    }
+    return originalSetItem(key, value);
+  };
+  setStorageBackend(fake);
+
+  const res = migrate();
+  assert(res.ok === false, '写入失败时 migrate 必须返回失败');
+  equal([res.from, res.to, res.applied], [0, 0, []], '失败时版本号不能推进');
+  equal(res.error, 'quota');
+  equal(fake.getItem(KEYS.meta), null, '失败时不得写入 wdbd:meta');
+});
+
+test('版本号写入失败时报告失败且不标记完成', () => {
+  const fake = createFakeStorage();
+  const originalSetItem = fake.setItem;
+  fake.setItem = (key, value) => {
+    if (key === KEYS.meta) {
+      const error = new Error('quota');
+      error.name = 'QuotaExceededError';
+      throw error;
+    }
+    return originalSetItem(key, value);
+  };
+  setStorageBackend(fake);
+
+  const res = migrate();
+  assert(res.ok === false, '版本号写不进去时必须报失败');
+  equal(res.to, 0, '未记录版本号时 to 必须还是 0');
+  equal(fake.getItem(KEYS.meta), null);
+});
+
+test('写入失败后重试可以正常完成迁移', () => {
+  const fake = createFakeStorage();
+  const originalSetItem = fake.setItem;
+  let failOnce = true;
+  fake.setItem = (key, value) => {
+    if (key === KEYS.wheelList && failOnce) {
+      failOnce = false;
+      throw new Error('flaky');
+    }
+    return originalSetItem(key, value);
+  };
+  setStorageBackend(fake);
+
+  assert(migrate().ok === false, '第一次应当失败');
+  const retry = migrate();
+  assert(retry.ok, '第二次应当成功');
+  equal([retry.from, retry.to], [0, 1]);
+  equal(read(KEYS.meta, null).schema, 1);
+});
+
 test('clearNamespace 不碰其他站点/项目的数据', () => {
   const fake = createFakeStorage();
   fake.setItem('other.site', 'keep-me');
@@ -165,6 +227,31 @@ test('文本节点不会被解析成 HTML', () => {
   assert(node.textContent.includes('<img'), '应按纯文本保存');
 });
 
+test('el() 不再提供 HTML 插入入口', () => {
+  const node = el('div', { html: '<b>危险内容</b>' });
+  equal(node.children.length, 0, 'html 参数应被忽略');
+  equal(node.textContent, '', '不应写入任何内容');
+});
+
+test('静态模板接口会拦截可疑片段', () => {
+  const host = document.createElement('div');
+  let blocked = false;
+  try {
+    setStaticMarkup(host, '<img src=x onerror=alert(1)>', 'selftest');
+  } catch {
+    blocked = true;
+  }
+  assert(blocked, '应拦截带内联事件处理器的模板');
+  equal(host.innerHTML, '', '被拦截后不应写入内容');
+});
+
+test('静态模板接口能正常插入图标常量', () => {
+  const host = document.createElement('div');
+  setStaticMarkup(host, icon('check'), 'selftest');
+  equal(host.children.length, 1);
+  equal(host.firstElementChild.tagName.toLowerCase(), 'svg');
+});
+
 /* ---------- 站点骨架 ---------- */
 test('页头渲染出 4 个导航项且只有 1 个当前页', () => {
   const links = document.querySelectorAll('.site-nav__link');
@@ -174,6 +261,13 @@ test('页头渲染出 4 个导航项且只有 1 个当前页', () => {
 
 test('手机标签栏渲染出 4 个入口', () => {
   equal(document.querySelectorAll('.tabbar__item').length, 4);
+});
+
+test('重复调用 boot() 不会重复渲染骨架', () => {
+  const before = document.querySelector('.site-nav__link');
+  boot();
+  const after = document.querySelector('.site-nav__link');
+  assert(before === after, '骨架被重复渲染，说明 boot 缺少一次性保护');
 });
 
 test('页脚带版本号与本地存储说明', () => {
@@ -190,9 +284,9 @@ test('提示组件能正常插入文本', () => {
   node.remove();
 });
 
-/* ---------- 恢复真实存储并启动 ---------- */
+/* ---------- 收尾：恢复真实存储 ---------- */
 setStorageBackend(window.localStorage);
-const app = boot();
+
 test('启动后本地数据版本为 1', () => {
   assert(app.storageAvailable, '真实 localStorage 不可用');
   equal(app.schema, 1);

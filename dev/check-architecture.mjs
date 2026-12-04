@@ -82,10 +82,14 @@ const RULES = [
     forbid: (dep) => dep.startsWith('pages/') || dep === 'layout.js' || dep === 'app.js',
   },
   {
-    name: 'layout 只负责站点骨架（不碰业务与存储）',
+    name: 'layout 只允许依赖 config、core/icons、core/dom',
     match: (file) => file === 'layout.js',
-    forbid: (dep) =>
-      dep.startsWith('pages/') || dep === 'app.js' || /^core\/(storage|toast|dom)\.js$/.test(dep),
+    forbid: (dep) => !['config.js', 'core/icons.js', 'core/dom.js'].includes(dep),
+  },
+  {
+    name: 'app 只允许依赖 layout 与 core/*',
+    match: (file) => file === 'app.js',
+    forbid: (dep) => !(dep === 'layout.js' || dep.startsWith('core/')),
   },
   {
     name: '页面之间不能互相引用',

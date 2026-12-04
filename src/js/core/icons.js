@@ -4,6 +4,8 @@
  * 注意：只允许传入本文件里定义的图标名，不要传入用户输入。
  */
 
+import { setStaticMarkup } from './dom.js';
+
 const PATHS = {
   dice: `<rect x="3.6" y="3.6" width="16.8" height="16.8" rx="5" />
     <circle cx="8.6" cy="8.6" r="1.15" fill="currentColor" stroke="none" />
@@ -109,7 +111,7 @@ export function hydrateIcons(root = document) {
       return;
     }
     const template = document.createElement('template');
-    template.innerHTML = markup;
+    setStaticMarkup(template, markup, `icon:${node.dataset.icon}`);
     node.replaceWith(template.content);
   });
 }
