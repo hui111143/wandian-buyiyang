@@ -91,7 +91,7 @@ const FILES = `本阶段改动（当前基线 git ${hash}）：
     src/js/pages/wheel/share-link.js         分享链接组装与解析
     src/styles/wheel.css                     转盘页样式
     dev/unit-wheel.mjs                       纯逻辑单元测试（22 项）
-    dev/e2e-wheel.mjs                        CDP 端到端测试（18 项）
+    dev/e2e-wheel.mjs                        CDP 端到端测试（19 项）
     dev/shot.mjs                             真实视口截图工具
     dev/check-dist.mjs                       子目录部署检查
     dev/gen-audit-stage2.mjs                 生成本验收材料
@@ -109,7 +109,7 @@ const FILES = `本阶段改动（当前基线 git ${hash}）：
     src/js/pages/wheel/store.js              新增 findDuplicateOption
     src/js/pages/wheel/share-link.js         至少 2 个选项、拒绝重复项
     dev/unit-wheel.mjs                       +7 项（重复规则、分享解析）
-    dev/e2e-wheel.mjs                        +6 项（锁定、重复、删除失败、分享边界）
+    dev/e2e-wheel.mjs                        +7 项（锁定、重复、分享查重、删除失败、分享边界）
 
   未改动
     index.html / inspiration.html / draw.html / 首页与全局样式
@@ -151,7 +151,15 @@ const FIXES = `本轮针对第二阶段审查意见修复了 5 个问题，全�
    复核：vite base 为 './'，四个 HTML 的 favicon / CSS / JS 都是相对路径。
    新增：dev/check-dist.mjs —— 拷贝 dist 到 /demo/ 子目录、起静态服务器、
          解析每个页面引用并逐个请求，同时检查是否存在根路径绝对引用。
-   结果：见第 15 节，4 个页面 26 个引用全部 200。`;
+   结果：见第 15 节，4 个页面 26 个引用全部 200。6. 分享链接没有校验重复选项
+   现象：添加、编辑、保存、旋转都拦了重复，唯独 handleShare 没拦，
+         会生成一个接收方解析失败（reason: duplicate）的链接。
+   处理：handleShare 在生成链接前调用 findDuplicateOption，重复时提示并中止；
+         同时拦截空白选项；updateControls 在重复或空白时禁用分享按钮。
+   验证：E2E「有重复选项时不能分享，修好后分享链接可正常打开」——
+         用 dispatchEvent 绕过 disabled 直接触发监听器，确认业务逻辑本身会拦截；
+         修好后生成链接并清空本地数据打开，确认接收方可以正常加载。
+`;
 
 const DESIGN = `1. 随机与动画彻底分开
    a. randomInt(options.length) 先得到 index，这一步与画布无关；
@@ -247,7 +255,7 @@ const part3 = [
   await fileBlock('10.3', 'data/presets.js', 'src/js/data/presets.js'),
   textBlock('11', '测试代码', '两套测试互补：unit 只跑纯函数（Node），e2e 用 CDP 驱动真实浏览器跑完整交互。'),
   await fileBlock('11.1', 'dev/unit-wheel.mjs（22 项）', 'dev/unit-wheel.mjs'),
-  await fileBlock('11.2', 'dev/e2e-wheel.mjs（18 项）', 'dev/e2e-wheel.mjs'),
+  await fileBlock('11.2', 'dev/e2e-wheel.mjs（19 项）', 'dev/e2e-wheel.mjs'),
   textBlock('12', '构建输出', buildOutput, `${stamp} 在本机执行`),
   textBlock('13', '单元测试输出', unitOutput, 'node dev/unit-wheel.mjs'),
   textBlock('14', '端到端测试输出', e2eOutput, 'node dev/e2e-wheel.mjs（需先 npm run dev）'),
@@ -267,7 +275,7 @@ const part3 = [
   npm run check:arch                # 依赖分层
   npm run check:pages               # 四个页面渲染与导航
   npm run test:unit                 # 纯逻辑 22 项
-  npm run test:e2e                  # 端到端 18 项
+  npm run test:e2e                  # 端到端 19 项
   npm run build                     # 正式构建
   node dev/check-dist.mjs           # /demo/ 子目录部署检查
 
