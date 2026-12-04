@@ -4,12 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>随机转盘 · 选择困难终结器 | 玩点不一样</title>
-    <meta name="description" content="自定义选项、真实随机的转盘，帮你决定今天吃什么、周末做什么。" />
+    <meta
+      name="description"
+      content="自定义选项，转一下就决定。真实随机的转盘，支持保存多套方案和分享给朋友。"
+    />
     <meta name="theme-color" content="#fffcf6" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="stylesheet" href="/src/styles/base.css" />
     <link rel="stylesheet" href="/src/styles/layout.css" />
     <link rel="stylesheet" href="/src/styles/tool.css" />
+    <link rel="stylesheet" href="/src/styles/wheel.css" />
     <script type="module" src="/src/js/pages/wheel.js"></script>
   </head>
 
@@ -21,14 +25,101 @@
       <div class="page-head">
         <span class="page-head__badge"><span data-icon="wheel"></span>选择困难终结器</span>
         <h1 class="page-head__title">随机转盘</h1>
-        <p class="page-head__desc">把选项交给指针，转完就认。</p>
+        <p class="page-head__desc">
+          把选项交给指针，转完就认。<strong>结果先定，再转过去</strong>，不会出现「停在别处却显示另一个」。
+        </p>
       </div>
 
-      <div class="empty-state">
-        <span class="empty-state__icon"><span data-icon="wheel"></span></span>
-        <p class="empty-state__title">转盘正在打磨中</p>
-        <p class="empty-state__desc">下一阶段就会把转盘、选项管理和保存功能装上来。</p>
-        <a class="btn btn--soft btn--sm" href="index.html">先回首页</a>
+      <div class="wheel-layout">
+        <section class="card wheel-stage" aria-label="转盘">
+          <div class="wheel-canvas-wrap">
+            <div class="wheel-pointer" aria-hidden="true"></div>
+            <canvas id="wheel-canvas" class="wheel-canvas" role="img" aria-label="随机转盘"></canvas>
+            <div class="wheel-hub" aria-hidden="true">?</div>
+          </div>
+
+          <div class="wheel-result" id="wheel-result" data-state="idle" aria-live="polite">
+            <span class="wheel-result__label">结果</span>
+            <strong class="wheel-result__value" id="wheel-result-value">准备转啦</strong>
+          </div>
+
+          <div class="wheel-actions">
+            <button id="spin-btn" class="btn btn--primary btn--lg" type="button" disabled>
+              <span data-icon="play"></span><span class="btn__label">开始转</span>
+            </button>
+            <button id="reset-btn" class="btn" type="button" disabled>
+              <span data-icon="refresh"></span><span>重置角度</span>
+            </button>
+          </div>
+
+          <p class="wheel-hint" id="wheel-hint">先添加选项，转盘才有东西可转</p>
+        </section>
+
+        <section class="card wheel-panel" aria-labelledby="panel-title">
+          <div class="wheel-panel__head">
+            <h2 class="wheel-panel__title" id="panel-title">我的转盘</h2>
+            <span class="wheel-panel__note">数据只存在这台设备</span>
+          </div>
+
+          <div class="wheel-tabs" id="wheel-tabs" role="group" aria-label="切换转盘"></div>
+
+          <label class="field">
+            <span class="field__label">转盘名称</span>
+            <input
+              class="input"
+              id="wheel-name"
+              type="text"
+              maxlength="20"
+              placeholder="给转盘起个名字"
+              autocomplete="off"
+            />
+          </label>
+
+          <div class="field">
+            <div class="options-head">
+              <span class="field__label">选项</span>
+              <div class="options-head__right">
+                <span class="options-count" id="options-count">0 / 20</span>
+                <button id="clear-options" class="options-clear" type="button" disabled>清空</button>
+              </div>
+            </div>
+
+            <ul class="options-list" id="options-list"></ul>
+
+            <form class="options-add" id="options-add" novalidate>
+              <input
+                class="input"
+                id="option-input"
+                type="text"
+                maxlength="20"
+                placeholder="输入选项，回车添加"
+                autocomplete="off"
+              />
+              <button class="btn btn--soft" type="submit">
+                <span data-icon="plus"></span><span>添加</span>
+              </button>
+            </form>
+
+            <p class="field__error" id="option-error" role="alert" hidden></p>
+          </div>
+
+          <div class="wheel-panel__footer">
+            <button id="save-btn" class="btn btn--soft" type="button">
+              <span data-icon="bookmark"></span><span>保存</span>
+            </button>
+            <button id="share-btn" class="btn" type="button" disabled>
+              <span data-icon="share"></span><span>分享</span>
+            </button>
+            <button id="delete-btn" class="btn btn--danger" type="button" disabled>
+              <span data-icon="trash"></span><span class="btn__label">删除</span>
+            </button>
+          </div>
+
+          <div class="share-fallback" id="share-fallback" hidden>
+            <label class="field__label" for="share-link-input">分享链接（手动复制）</label>
+            <input class="input" id="share-link-input" type="text" readonly />
+          </div>
+        </section>
       </div>
     </main>
 

@@ -1,14 +1,582 @@
 /**
  * 页面：随机转盘（wheel.html）
  * ---------------------------------------------------------------------------
- * 只处理转盘页的业务，公共骨架由 boot() 提供。
- * 允许依赖：core/*、config
- * 阶段二会在这里接入：core/random.js（真实随机）、core/share.js（分享链接）、
- * data/presets.js（示例转盘）、本页的转盘绘制与选项管理。
+ * 页面只做编排：读数据、绑事件、调画布。
+ * 具体能力拆在 wheel/ 目录：
+ *   canvas.js         画扇区 + 旋转动画
+ *   geometry.js       旋转角计算（纯函数，可单测）
+ *   options-editor.js 选项列表
+ *   store.js          本地存取与数据校验
+ *   share-link.js     分享链接的组装与解析
+ *
+ * 随机与动画严格分开：先 randomInt 定下 index，再反推旋转角，
+ * 动画只负责把指针转到那个扇区，不存在「停在别处却显示另一个结果」。
  */
 
 import { boot } from '../app.js';
+import { randomInt } from '../core/random.js';
+import { toast, toastError, toastSuccess } from '../core/toast.js';
+import { WHEEL_PRESETS, findPreset } from '../data/presets.js';
+import { createWheelCanvas } from './wheel/canvas.js';
+import { createOptionsEditor } from './wheel/options-editor.js';
+import { buildShareUrl, readSharedWheel, SHARE_PARAM } from './wheel/share-link.js';
+import * as store from './wheel/store.js';
 
 boot();
 
-// 阶段一为占位页，不实现转盘业务。
+const els = {
+  canvas: document.getElementById('wheel-canvas'),
+  wrap: document.querySelector('.wheel-canvas-wrap'),
+  tabs: document.getElementById('wheel-tabs'),
+  name: document.getElementById('wheel-name'),
+  list: document.getElementById('options-list'),
+  count: document.getElementById('options-count'),
+  clear: document.getElementById('clear-options'),
+  addForm: document.getElementById('options-add'),
+  addInput: document.getElementById('option-input'),
+  addError: document.getElementById('option-error'),
+  spin: document.getElementById('spin-btn'),
+  reset: document.getElementById('reset-btn'),
+  save: document.getElementById('save-btn'),
+  share: document.getElementById('share-btn'),
+  remove: document.getElementById('delete-btn'),
+  result: document.getElementById('wheel-result'),
+  resultValue: document.getElementById('wheel-result-value'),
+  hint: document.getElementById('wheel-hint'),
+  shareBox: document.getElementById('share-fallback'),
+  shareInput: document.getElementById('share-link-input'),
+};
+
+const spinLabel = els.spin ? els.spin.querySelector('.btn__label') : null;
+const removeLabel = els.remove ? els.remove.querySelector('.btn__label') : null;
+
+const state = {
+  wheels: store.loadWheels(),
+  current: { id: null, name: '', options: [] },
+  spinning: false,
+  hasSpun: false,
+  dirty: false,
+};
+
+let drawTimer = null;
+let deleteTimer = null;
+let clearTimer = null;
+
+const wheelCanvas = createWheelCanvas({ canvas: els.canvas, wrap: els.wrap });
+const editor = createOptionsEditor({
+  listEl: els.list,
+  countEl: els.count,
+  onChange: handleOptionsChange,
+});
+
+/* ------------------------------------------------------------------ 工具 */
+
+/** 去掉空白后的选项，也是画布与实际抽取使用的唯一列表 */
+function cleanOptions() {
+  return state.current.options.map((item) => item.trim()).filter((item) => item.length > 0);
+}
+
+function isSaved(id) {
+  return Boolean(id) && state.wheels.some((item) => item.id === id);
+}
+
+function storageMessage(error) {
+  if (error === 'quota') return '浏览器存储空间已满，保存失败';
+  if (error === 'unavailable') return '当前浏览器禁用了本地存储，保存失败';
+  return '保存失败，请稍后再试';
+}
+
+function presetWheel(preset) {
+  return { id: preset.id, name: preset.name, options: [...preset.options] };
+}
+
+function scheduleDraw() {
+  clearTimeout(drawTimer);
+  drawTimer = setTimeout(() => {
+    wheelCanvas.setOptions(cleanOptions());
+  }, 120);
+}
+
+/* ------------------------------------------------------------------ 渲染 */
+
+function renderTabs() {
+  els.tabs.replaceChildren();
+
+  state.wheels.forEach((wheel) => {
+    els.tabs.append(createTab({ id: wheel.id, name: wheel.name, preset: false }));
+  });
+
+  if (state.wheels.length > 0) {
+    const divider = document.createElement('span');
+    divider.className = 'wheel-tabs__divider';
+    divider.textContent = '示例';
+    els.tabs.append(divider);
+  }
+
+  WHEEL_PRESETS.forEach((preset) => {
+    els.tabs.append(createTab({ id: preset.id, name: preset.name, preset: true }));
+  });
+}
+
+function createTab({ id, name, preset }) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = preset ? 'wheel-tab wheel-tab--preset' : 'wheel-tab';
+  button.dataset.wheelId = id;
+  if (id === state.current.id) button.setAttribute('aria-current', 'true');
+
+  const label = document.createElement('span');
+  label.textContent = name; // 用户内容只走 textContent
+  button.append(label);
+
+  button.addEventListener('click', () => switchWheel(id));
+  return button;
+}
+
+function updateControls() {
+  const options = cleanOptions();
+  const hasEmpty = options.length !== state.current.options.length;
+  const canSpin = options.length >= 2 && !hasEmpty && !state.spinning;
+
+  els.spin.disabled = !canSpin;
+  if (spinLabel) spinLabel.textContent = state.hasSpun ? '再转一次' : '开始转';
+
+  els.reset.disabled = state.spinning || (!state.hasSpun && wheelCanvas.getRotation() === 0);
+  els.save.disabled = state.spinning;
+  els.share.disabled = state.spinning || options.length < 2;
+  els.remove.disabled = state.spinning || !isSaved(state.current.id);
+  els.clear.disabled = state.spinning || state.current.options.length === 0;
+
+  if (state.spinning) {
+    els.hint.textContent = '转盘正在转，稍等一下…';
+  } else if (state.current.options.length === 0) {
+    els.hint.textContent = '先添加选项，转盘才有东西可转';
+  } else if (hasEmpty) {
+    els.hint.textContent = '有空白选项，填好或删掉才能开始';
+  } else if (options.length < 2) {
+    els.hint.textContent = '至少需要 2 个选项才能转';
+  } else {
+    els.hint.textContent = `共 ${options.length} 个选项，每个机会均等`;
+  }
+}
+
+function setResultIdle() {
+  els.result.dataset.state = 'idle';
+  els.resultValue.textContent = '准备转啦';
+}
+
+function setResultSpinning() {
+  els.result.dataset.state = 'spinning';
+  els.resultValue.textContent = '转啊转…';
+}
+
+function setResultDone(text) {
+  els.result.dataset.state = 'done';
+  els.resultValue.textContent = text;
+  // 重新触发一次弹入动画
+  els.result.classList.remove('is-pop');
+  void els.result.offsetWidth;
+  els.result.classList.add('is-pop');
+}
+
+/* -------------------------------------------------------------- 数据加载 */
+
+function loadWheel(wheel) {
+  if (wheelCanvas.isSpinning()) wheelCanvas.cancel();
+
+  state.current = {
+    id: wheel.id || null,
+    name: wheel.name || '',
+    options: Array.isArray(wheel.options) ? wheel.options.map(String) : [],
+  };
+  state.spinning = false;
+  state.hasSpun = false;
+
+  els.name.value = state.current.name;
+  editor.setOptions(state.current.options);
+  // setOptions 会同步触发一次 onChange，这里把 dirty 复位
+  state.dirty = false;
+
+  wheelCanvas.reset();
+  wheelCanvas.setOptions(cleanOptions());
+  setResultIdle();
+  resetDeleteButton();
+  resetClearButton();
+  renderTabs();
+  updateControls();
+}
+
+function switchWheel(id) {
+  if (state.spinning) return;
+  if (id === state.current.id) return;
+
+  autoSaveIfNeeded();
+  clearShareParam();
+
+  const saved = state.wheels.find((item) => item.id === id);
+  if (saved) {
+    loadWheel(saved);
+    store.saveActiveId(saved.id);
+    return;
+  }
+
+  const preset = findPreset(id);
+  if (preset) {
+    loadWheel(presetWheel(preset));
+    store.saveActiveId('');
+  }
+}
+
+function autoSaveIfNeeded() {
+  if (!state.dirty || !isSaved(state.current.id)) return;
+
+  const options = cleanOptions();
+  const name = store.normalizeName(els.name.value);
+  if (!name || options.length < 2 || options.length !== state.current.options.length) return;
+
+  const target = state.wheels.find((item) => item.id === state.current.id);
+  if (!target) return;
+
+  target.name = name;
+  target.options = options;
+  target.updatedAt = Date.now();
+  if (store.persistWheels(state.wheels).ok) {
+    state.current.name = name;
+    state.dirty = false;
+  }
+}
+
+/* ---------------------------------------------------------------- 选项 */
+
+function handleOptionsChange(options) {
+  state.current.options = options;
+  state.dirty = true;
+
+  scheduleDraw();
+  updateControls();
+}
+
+function showAddError(message) {
+  els.addError.textContent = message;
+  els.addError.hidden = false;
+  els.addInput.setAttribute('aria-invalid', 'true');
+}
+
+function clearAddError() {
+  els.addError.hidden = true;
+  els.addError.textContent = '';
+  els.addInput.removeAttribute('aria-invalid');
+}
+
+function handleAdd(event) {
+  event.preventDefault();
+  const value = els.addInput.value.trim();
+
+  if (!value) {
+    showAddError('选项不能为空');
+    els.addInput.focus();
+    return;
+  }
+  if (state.current.options.length >= store.MAX_OPTIONS) {
+    showAddError(`最多只能放 ${store.MAX_OPTIONS} 个选项`);
+    return;
+  }
+  if (state.current.options.some((item) => item.trim() === value)) {
+    showAddError('这个选项已经有了');
+    return;
+  }
+
+  clearAddError();
+  editor.add(value);
+  els.addInput.value = '';
+  els.addInput.focus();
+}
+
+function resetClearButton() {
+  clearTimeout(clearTimer);
+  els.clear.classList.remove('is-confirming');
+  els.clear.textContent = '清空';
+}
+
+/** 清空选项采用「再点一次确认」，避免误触把列表清光 */
+function handleClearOptions() {
+  if (state.spinning || state.current.options.length === 0) return;
+
+  if (!els.clear.classList.contains('is-confirming')) {
+    els.clear.classList.add('is-confirming');
+    els.clear.textContent = '确认清空?';
+    clearTimeout(clearTimer);
+    clearTimer = setTimeout(resetClearButton, 3000);
+    return;
+  }
+
+  resetClearButton();
+  editor.setOptions([]);
+  toastSuccess('已清空选项，重新加几个吧');
+}
+
+/* ---------------------------------------------------------------- 抽取 */
+
+async function handleSpin() {
+  if (state.spinning) return;
+
+  const options = cleanOptions();
+  if (state.current.options.length !== options.length) {
+    toastError('有空白选项，先填写或删掉它');
+    return;
+  }
+  if (options.length < 2) {
+    toastError('至少需要 2 个有效选项');
+    return;
+  }
+
+  // 画布与实际参与抽取的列表必须完全一致
+  wheelCanvas.setOptions(options);
+
+  state.spinning = true;
+  editor.setDisabled(true);
+  setResultSpinning();
+  updateControls();
+
+  const index = randomInt(options.length);
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const { completed } = await wheelCanvas.spinTo(index, {
+    spins: reduceMotion ? 2 : 5 + randomInt(2),
+    duration: reduceMotion ? 900 : 4200,
+  });
+
+  state.spinning = false;
+  editor.setDisabled(false);
+
+  if (!completed) {
+    setResultIdle();
+    updateControls();
+    return;
+  }
+
+  state.hasSpun = true;
+  setResultDone(options[index]);
+  updateControls();
+}
+
+function handleReset() {
+  if (state.spinning) return;
+  wheelCanvas.reset();
+  state.hasSpun = false;
+  setResultIdle();
+  updateControls();
+}
+
+/* ---------------------------------------------------------------- 保存 */
+
+function handleSave() {
+  const name = store.normalizeName(els.name.value);
+  const options = cleanOptions();
+
+  if (!name) {
+    els.name.focus();
+    toastError('先给转盘起个名字');
+    return;
+  }
+  if (state.current.options.length !== options.length) {
+    toastError('有空白选项，先填写或删掉它');
+    return;
+  }
+  if (options.length < 2) {
+    toastError('至少要有 2 个有效选项');
+    return;
+  }
+
+  const existing = state.wheels.find((item) => item.id === state.current.id);
+  const now = Date.now();
+  let savedId;
+
+  if (existing) {
+    existing.name = name;
+    existing.options = options;
+    existing.updatedAt = now;
+    savedId = existing.id;
+  } else {
+    const wheel = { id: store.createWheelId(), name, options, updatedAt: now };
+    state.wheels.unshift(wheel);
+    savedId = wheel.id;
+  }
+
+  const saved = store.persistWheels(state.wheels);
+  if (!saved.ok) {
+    toastError(storageMessage(saved.error));
+    return;
+  }
+
+  state.wheels = store.loadWheels();
+  state.current = { id: savedId, name, options: [...options] };
+  state.dirty = false;
+  store.saveActiveId(savedId);
+  clearShareParam();
+
+  renderTabs();
+  updateControls();
+  toastSuccess(existing ? '已保存修改' : '转盘已保存');
+}
+
+/* ---------------------------------------------------------------- 删除 */
+
+function resetDeleteButton() {
+  clearTimeout(deleteTimer);
+  els.remove.classList.remove('is-confirming');
+  if (removeLabel) removeLabel.textContent = '删除';
+}
+
+function handleDelete() {
+  if (!isSaved(state.current.id)) {
+    toast('示例转盘不能删除，保存一份就可以改了');
+    return;
+  }
+
+  if (!els.remove.classList.contains('is-confirming')) {
+    els.remove.classList.add('is-confirming');
+    if (removeLabel) removeLabel.textContent = '再点一次';
+    clearTimeout(deleteTimer);
+    deleteTimer = setTimeout(resetDeleteButton, 3500);
+    return;
+  }
+
+  resetDeleteButton();
+  state.wheels = state.wheels.filter((item) => item.id !== state.current.id);
+
+  const saved = store.persistWheels(state.wheels);
+  if (!saved.ok) {
+    toastError(storageMessage(saved.error));
+    return;
+  }
+
+  store.saveActiveId('');
+  state.wheels = store.loadWheels();
+
+  const next = state.wheels[0] || presetWheel(WHEEL_PRESETS[0]);
+  loadWheel(next);
+  if (isSaved(next.id)) store.saveActiveId(next.id);
+  toastSuccess('已删除这个转盘');
+}
+
+/* ---------------------------------------------------------------- 分享 */
+
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // 继续用下面的兜底方案
+  }
+
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.top = '-1000px';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function showShareFallback(url) {
+  els.shareBox.hidden = false;
+  els.shareInput.value = url;
+  els.shareInput.focus();
+  els.shareInput.select();
+}
+
+function hideShareFallback() {
+  els.shareBox.hidden = true;
+  els.shareInput.value = '';
+}
+
+async function handleShare() {
+  const options = cleanOptions();
+  if (options.length < 2) {
+    toastError('至少要有 2 个选项才能分享');
+    return;
+  }
+
+  const name = store.normalizeName(els.name.value) || '我的转盘';
+  const result = buildShareUrl({ name, options });
+
+  if (!result.ok) {
+    toastError(
+      result.error === 'too-long'
+        ? '选项太多，链接太长了，减少几个再试'
+        : '生成分享链接失败，请稍后再试',
+    );
+    return;
+  }
+
+  const copied = await copyText(result.url);
+  if (copied) {
+    hideShareFallback();
+    toastSuccess('链接已复制，发给朋友就能一起转');
+  } else {
+    showShareFallback(result.url);
+    toast('自动复制没成功，请手动复制下面的链接');
+  }
+}
+
+function clearShareParam() {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(SHARE_PARAM)) return;
+    url.searchParams.delete(SHARE_PARAM);
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    // 改不动就保持原样，不影响使用
+  }
+}
+
+/* ---------------------------------------------------------------- 初始化 */
+
+function bindEvents() {
+  els.addForm.addEventListener('submit', handleAdd);
+  els.addInput.addEventListener('input', clearAddError);
+
+  els.name.addEventListener('input', () => {
+    state.current.name = els.name.value;
+    state.dirty = true;
+  });
+
+  els.spin.addEventListener('click', handleSpin);
+  els.reset.addEventListener('click', handleReset);
+  els.clear.addEventListener('click', handleClearOptions);
+  els.save.addEventListener('click', handleSave);
+  els.remove.addEventListener('click', handleDelete);
+  els.share.addEventListener('click', handleShare);
+}
+
+function init() {
+  const shared = readSharedWheel();
+
+  if (shared.status === 'ok') {
+    loadWheel({ id: null, name: shared.name, options: shared.options });
+    toast('已载入分享的转盘，可以直接转，也能保存到自己这里');
+    return;
+  }
+
+  if (shared.status === 'invalid') {
+    toastError('分享链接无效或已损坏，先给你一个示例转盘');
+  }
+
+  const activeId = store.loadActiveId();
+  const active = state.wheels.find((item) => item.id === activeId) || state.wheels[0] || null;
+  loadWheel(active || presetWheel(WHEEL_PRESETS[0]));
+}
+
+bindEvents();
+init();

@@ -1,0 +1,452 @@
+/* ==========================================================================
+   随机转盘页
+   ========================================================================== */
+
+.wheel-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 20px;
+  align-items: start;
+}
+
+/* ---------- 转盘舞台 ---------- */
+.wheel-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 26px 24px 22px;
+}
+
+.wheel-canvas-wrap {
+  position: relative;
+  width: min(100%, 420px);
+  aspect-ratio: 1 / 1;
+  margin: 4px auto 0;
+}
+
+.wheel-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow: 0 14px 34px rgba(120, 98, 170, 0.18), 0 2px 6px rgba(120, 98, 170, 0.12);
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+
+.wheel-pointer {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  z-index: 3;
+  width: 0;
+  height: 0;
+  transform: translateX(-50%);
+  border-left: 13px solid transparent;
+  border-right: 13px solid transparent;
+  border-top: 27px solid var(--ink);
+  filter: drop-shadow(0 4px 6px rgba(61, 51, 80, 0.25));
+  pointer-events: none;
+}
+
+.wheel-hub {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 21%;
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #fffdf8;
+  box-shadow: 0 6px 16px rgba(120, 98, 170, 0.18), inset 0 0 0 1.5px var(--line);
+  color: var(--lavender-deep);
+  font-size: clamp(16px, 3vw, 22px);
+  font-weight: 900;
+  pointer-events: none;
+}
+
+/* 结果区 */
+.wheel-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  width: 100%;
+  max-width: 420px;
+  padding: 9px 18px 11px;
+  border: 1.5px dashed rgba(127, 99, 212, 0.3);
+  border-radius: var(--r-md);
+  background: #fffaf2;
+  text-align: center;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.wheel-result__label {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--ink-3);
+}
+
+.wheel-result__value {
+  font-size: clamp(1.15rem, 2.8vw, 1.4rem);
+  font-weight: 900;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.wheel-result[data-state='spinning'] {
+  border-style: solid;
+  border-color: rgba(185, 164, 245, 0.6);
+  background: var(--lavender-soft);
+}
+
+.wheel-result[data-state='spinning'] .wheel-result__value {
+  color: var(--lavender-deep);
+}
+
+.wheel-result[data-state='done'] {
+  border-style: solid;
+  border-color: transparent;
+  background: linear-gradient(135deg, #fff2cf 0%, #ffe4ef 100%);
+  box-shadow: 0 10px 24px rgba(214, 160, 200, 0.24);
+}
+
+.wheel-result[data-state='done'] .wheel-result__label {
+  color: var(--pink-deep);
+}
+
+.wheel-result.is-pop {
+  animation: result-pop 0.5s var(--ease-bounce);
+}
+
+@keyframes result-pop {
+  0% {
+    transform: scale(0.94);
+  }
+  60% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.wheel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 420px;
+}
+
+.wheel-actions .btn--lg {
+  flex: 1 1 180px;
+}
+
+.wheel-hint {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+/* ---------- 设置面板 ---------- */
+.wheel-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px;
+}
+
+.wheel-panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wheel-panel__title {
+  font-size: 17px;
+}
+
+.wheel-panel__note {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+/* 转盘切换 */
+.wheel-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+
+.wheel-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.wheel-tab {
+  flex: none;
+  padding: 0.35rem 0.85rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--pill);
+  background: #fff;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.wheel-tab:hover {
+  border-color: var(--lavender);
+  color: var(--ink);
+}
+
+.wheel-tab[aria-current='true'] {
+  border-color: transparent;
+  background: var(--lavender-soft);
+  color: var(--lavender-deep);
+  box-shadow: var(--shadow-xs);
+}
+
+.wheel-tabs__divider {
+  flex: none;
+  align-self: center;
+  padding: 0 2px;
+  font-size: 11px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+/* 选项 */
+.options-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.options-head__right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.options-clear {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 0.18s ease;
+}
+
+.options-clear:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+.options-clear.is-confirming {
+  color: var(--danger);
+  text-decoration: none;
+}
+
+.options-clear:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.options-count {
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 2px 0;
+  list-style: none;
+}
+
+.option-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 8px;
+}
+
+.option-row__index {
+  font-size: 12px;
+  color: var(--ink-3);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.option-row__input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0.35rem 0.7rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: #fffdfa;
+  font-size: 14.5px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.option-row__input:focus {
+  outline: none;
+  border-color: var(--lavender);
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(185, 164, 245, 0.22);
+}
+
+.option-row__input[aria-invalid='true'] {
+  border-color: #e0879b;
+}
+
+.option-row__del {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.option-row__del .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.option-row__del:hover:not(:disabled) {
+  background: var(--pink-soft);
+  color: var(--danger);
+}
+
+.option-row__del:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.options-empty {
+  padding: 18px 12px;
+  border: 1.5px dashed rgba(127, 99, 212, 0.28);
+  border-radius: var(--r-sm);
+  color: var(--ink-3);
+  font-size: 13px;
+  text-align: center;
+}
+
+.options-add {
+  display: flex;
+  gap: 8px;
+}
+
+.options-add .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.options-add .btn {
+  flex: none;
+}
+
+/* 底部操作 */
+.wheel-panel__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.wheel-panel__footer .btn {
+  flex: 1 1 auto;
+  min-width: 96px;
+}
+
+.wheel-panel__footer .btn.is-confirming {
+  background: var(--danger);
+  border-color: transparent;
+  color: #fff;
+}
+
+.share-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--r-sm);
+  background: var(--butter-soft);
+  border: 1px dashed rgba(154, 107, 18, 0.3);
+}
+
+.share-fallback[hidden] {
+  display: none;
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 920px) {
+  .wheel-layout {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .wheel-stage {
+    padding: 20px 16px 18px;
+  }
+
+  .wheel-canvas-wrap {
+    width: min(100%, 330px);
+  }
+
+  .wheel-panel {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .wheel-canvas-wrap {
+    width: min(100%, 290px);
+  }
+
+  .wheel-actions {
+    flex-direction: column;
+  }
+
+  /* 纵向排列时 flex-basis 会变成高度，这里必须清掉，否则按钮会被拉得很高 */
+  .wheel-actions .btn {
+    flex: none;
+    width: 100%;
+  }
+
+  .wheel-panel__footer .btn {
+    min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wheel-result.is-pop {
+    animation: none;
+  }
+}

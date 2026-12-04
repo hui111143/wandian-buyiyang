@@ -75,11 +75,23 @@ function walk(node) {
 for (const node of graph.keys()) walk(node);
 
 /* ---------- 2. 分层规则 ---------- */
+function pageKey(file) {
+  // pages/wheel.js -> wheel；pages/wheel/canvas.js -> wheel
+  return file
+    .replace(/^pages\//, '')
+    .split('/')[0]
+    .replace(/\.js$/, '');
+}
+
 const RULES = [
   {
-    name: 'core 不能依赖页面 / 骨架 / 组合根',
+    name: 'core 不能依赖页面 / 骨架 / 组合根 / 业务数据',
     match: (file) => file.startsWith('core/'),
-    forbid: (dep) => dep.startsWith('pages/') || dep === 'layout.js' || dep === 'app.js',
+    forbid: (dep) =>
+      dep.startsWith('pages/') ||
+      dep.startsWith('data/') ||
+      dep === 'layout.js' ||
+      dep === 'app.js',
   },
   {
     name: 'layout 只允许依赖 config、core/icons、core/dom',
@@ -92,9 +104,9 @@ const RULES = [
     forbid: (dep) => !(dep === 'layout.js' || dep.startsWith('core/')),
   },
   {
-    name: '页面之间不能互相引用',
+    name: '页面之间不能互相引用（同页子模块除外）',
     match: (file) => file.startsWith('pages/'),
-    forbid: (dep, file) => dep.startsWith('pages/') && dep !== file,
+    forbid: (dep, file) => dep.startsWith('pages/') && pageKey(dep) !== pageKey(file),
   },
   {
     name: 'data 只放纯数据，不依赖 DOM / 存储',

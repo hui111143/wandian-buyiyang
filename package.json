@@ -9,7 +9,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "check:arch": "node dev/check-architecture.mjs",
-    "check:pages": "node dev/check-pages.mjs"
+    "check:pages": "node dev/check-pages.mjs",
+    "test:unit": "node dev/unit-wheel.mjs",
+    "test:e2e": "node dev/e2e-wheel.mjs"
   },
   "devDependencies": {
     "vite": "^5.4.0"
