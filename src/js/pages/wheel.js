@@ -1,3 +1,14 @@
-import { boot } from '../core/boot.js';
+/**
+ * 页面：随机转盘（wheel.html）
+ * ---------------------------------------------------------------------------
+ * 只处理转盘页的业务，公共骨架由 boot() 提供。
+ * 允许依赖：core/*、config
+ * 阶段二会在这里接入：core/random.js（真实随机）、core/share.js（分享链接）、
+ * data/presets.js（示例转盘）、本页的转盘绘制与选项管理。
+ */
+
+import { boot } from '../app.js';
 
 boot();
+
+// 阶段一为占位页，不实现转盘业务。

@@ -1,3 +1,13 @@
-import { boot } from '../core/boot.js';
+/**
+ * 页面：今日灵感（inspiration.html）
+ * ---------------------------------------------------------------------------
+ * 只处理灵感页的业务，公共骨架由 boot() 提供。
+ * 允许依赖：core/*、config
+ * 阶段三会在这里接入：data/inspirations.js（灵感库）、收藏与筛选逻辑。
+ */
+
+import { boot } from '../app.js';
 
 boot();
+
+// 阶段一为占位页，不实现灵感业务。

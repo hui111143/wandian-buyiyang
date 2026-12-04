@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>第一阶段自检（开发用）</title>
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/layout.css" />
+    <style>
+      body {
+        padding: 24px;
+      }
+      #result {
+        white-space: pre-wrap;
+        font-family: Consolas, monospace;
+        font-size: 13px;
+        line-height: 1.7;
+        padding: 18px;
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: 0 4px 16px rgba(89, 72, 128, 0.1);
+      }
+    </style>
+  </head>
+
+  <body class="page" data-page="home">
+    <header id="site-header" class="site-header"></header>
+    <pre id="result">running...</pre>
+    <footer id="site-footer" class="site-footer"></footer>
+    <nav id="tabbar" class="tabbar" aria-label="移动端导航"></nav>
+    <script type="module" src="/dev/selftest.js"></script>
+  </body>
+</html>

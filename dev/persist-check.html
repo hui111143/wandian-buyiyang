@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>持久化自检（开发用）</title>
+  </head>
+  <body>
+    <pre id="out">checking...</pre>
+    <script>
+      // 这个页面不做任何写入，只读上一次访问留下的数据，
+      // 用来验证「关掉页面再打开，本地数据还在」。
+      var out = document.getElementById('out');
+      var keys = [];
+      for (var i = 0; i < localStorage.length; i += 1) keys.push(localStorage.key(i));
+
+      var meta = localStorage.getItem('wdbd:meta');
+      out.textContent =
+        'PERSIST ' +
+        (meta ? 'OK' : 'MISSING') +
+        '\nwdbd:meta = ' +
+        meta +
+        '\nkeys = ' +
+        keys.join(', ');
+    </script>
+  </body>
+</html>

@@ -1,3 +1,13 @@
-import { boot } from '../core/boot.js';
+/**
+ * 页面：幸运抽签（draw.html）
+ * ---------------------------------------------------------------------------
+ * 只处理抽签页的业务，公共骨架由 boot() 提供。
+ * 允许依赖：core/*、config
+ * 阶段三会在这里接入：core/random.js（抽取与洗牌）、core/grouping.js（随机分组）。
+ */
+
+import { boot } from '../app.js';
 
 boot();
+
+// 阶段一为占位页，不实现抽签业务。
