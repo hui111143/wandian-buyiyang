@@ -391,6 +391,7 @@ try {
           tab: document.querySelectorAll('.wheel-tab')[1].disabled,
           optionInput: optionInput.disabled,
           optionDelete: document.querySelector('.option-row__del').disabled,
+          clearOptions: document.getElementById('clear-options').disabled,
         },
       };
     })()`);
@@ -476,7 +477,79 @@ try {
     equal(await readText('#option-error'), '', '错误提示应消失');
   });
 
-  /* ---------- G. 只剩一个选项 ---------- */
+  /* ---------- G. 重复选项时禁止分享 ---------- */
+  await test('有重复选项时不能分享，修好后分享链接可正常打开', async () => {
+    const values = await optionValues();
+
+    // 1) 制造重复：把第 2 项改成和第 1 项一样
+    await cdp.eval(`(() => {
+      const input = document.querySelectorAll('.option-row__input')[1];
+      input.value = ${JSON.stringify(values[0])};
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(120);
+
+    // 2) 准备剪贴板桩，清掉旧提示，确保能判断「有没有真的生成链接」
+    await cdp.eval(`(() => {
+      window.__copied = undefined;
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async (text) => { window.__copied = text; } },
+      });
+      document.querySelectorAll('.toast').forEach((node) => node.remove());
+      return true;
+    })()`);
+
+    // 3) 绕过 UI：disabled 按钮上的 dispatchEvent 仍会触发监听器，
+    //    用来验证 handleShare() 自身有业务拦截，而不是只靠按钮禁用
+    const blocked = await cdp.eval(`(() => {
+      const share = document.getElementById('share-btn');
+      const disabled = share.disabled;
+      share.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      return { disabled, copied: window.__copied };
+    })()`);
+
+    equal(blocked.disabled, true, '有重复选项时分享按钮应禁用');
+    equal(blocked.copied, undefined, '有重复选项时不应生成或复制分享链接');
+
+    await sleep(120);
+    const duplicateToast = await cdp.eval(
+      `[...document.querySelectorAll('.toast')].map((node) => node.textContent.trim()).join(' | ')`,
+    );
+    assert(duplicateToast.includes('重复'), `应提示存在重复选项：${duplicateToast}`);
+
+    // 4) 改成唯一值后分享恢复
+    await cdp.eval(`(() => {
+      const input = document.querySelectorAll('.option-row__input')[1];
+      input.value = ${JSON.stringify(values[1])};
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(120);
+    equal(
+      await cdp.eval(`document.getElementById('share-btn').disabled`),
+      false,
+      '重复修好后分享按钮应恢复',
+    );
+
+    await cdp.eval('window.__copied = undefined');
+    await click('#share-btn');
+    await waitFor('typeof window.__copied === "string"');
+    const url = await cdp.eval('window.__copied');
+    assert(url.includes('?w='), `应生成带参数的分享链接：${url}`);
+
+    // 5) 接收方视角：清空本地数据后打开链接
+    await cdp.eval('localStorage.clear(); "cleared"');
+    await goto(url);
+    equal(await readValue('#wheel-name'), '今天吃什么', '分享链接应还原名称');
+    const received = await optionValues();
+    equal(received.length, values.length, '分享链接应还原全部选项');
+    equal(received[0], values[0]);
+    equal(await cdp.eval(`document.getElementById('spin-btn').disabled`), false, '接收方应能直接旋转');
+  });
+
+  /* ---------- H. 只剩一个选项 ---------- */
   await test('只剩一个选项时不能旋转', async () => {
     for (let i = 0; i < 7; i += 1) {
       await cdp.eval(`document.querySelector('.option-row__del')?.click()`);

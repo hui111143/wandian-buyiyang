@@ -149,7 +149,7 @@ function updateControls() {
 
   els.reset.disabled = state.spinning || (!state.hasSpun && wheelCanvas.getRotation() === 0);
   els.save.disabled = state.spinning;
-  els.share.disabled = state.spinning || options.length < 2;
+  els.share.disabled = state.spinning || options.length < 2 || hasEmpty || hasDuplicate;
   els.remove.disabled = state.spinning || !isSaved(state.current.id);
   els.clear.disabled = state.spinning || state.current.options.length === 0;
 
@@ -585,8 +585,22 @@ async function handleShare() {
   if (state.spinning) return;
 
   const options = cleanOptions();
+
+  // 空白选项会被 cleanOptions 过滤掉，分享出去就和当前看到的不是同一个盘
+  if (state.current.options.length !== options.length) {
+    toastError('有空白选项，先填写或删掉它再分享');
+    return;
+  }
   if (options.length < 2) {
     toastError('至少要有 2 个选项才能分享');
+    return;
+  }
+
+  // 产品规则：不允许重复选项。分享链接同样要拦，否则接收方打开会解析失败
+  const duplicate = store.findDuplicateOption(state.current.options);
+  if (duplicate) {
+    setOptionsError(`「${duplicate}」重复了，修改后才能分享`);
+    toastError(`存在重复选项「${duplicate}」，请修改后再分享`);
     return;
   }
 
