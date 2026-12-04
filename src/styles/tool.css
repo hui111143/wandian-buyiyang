@@ -1,0 +1,66 @@
+/* ==========================================================================
+   工具页共用样式（转盘 / 灵感 / 抽签）
+   ========================================================================== */
+
+.page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 34px 0 20px;
+}
+
+.page-head__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 4px 12px;
+  border-radius: var(--pill);
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.page-head__badge .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--lavender-deep);
+}
+
+.page-head__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(1.85rem, 4.4vw, 2.5rem);
+  font-weight: 900;
+}
+
+.page-head__title .icon {
+  width: 30px;
+  height: 30px;
+  color: var(--lavender-deep);
+}
+
+.page-head__desc {
+  max-width: 44em;
+  font-size: 14.5px;
+  line-height: 1.8;
+  color: var(--ink-2);
+}
+
+.page-head__desc strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+@media (max-width: 767px) {
+  .page-head {
+    padding: 22px 0 14px;
+  }
+
+  .page-head__desc {
+    font-size: 13.5px;
+  }
+}

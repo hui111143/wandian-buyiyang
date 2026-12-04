@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>随机转盘 · 选择困难终结器 | 玩点不一样</title>
+    <meta name="description" content="自定义选项、真实随机的转盘，帮你决定今天吃什么、周末做什么。" />
+    <meta name="theme-color" content="#fffcf6" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/layout.css" />
+    <link rel="stylesheet" href="/src/styles/tool.css" />
+    <script type="module" src="/src/js/pages/wheel.js"></script>
+  </head>
+
+  <body class="page page--wheel" data-page="wheel">
+    <a class="skip-link" href="#main">跳到主要内容</a>
+    <header id="site-header" class="site-header"></header>
+
+    <main id="main" class="page-main">
+      <div class="page-head">
+        <span class="page-head__badge"><span data-icon="wheel"></span>选择困难终结器</span>
+        <h1 class="page-head__title">随机转盘</h1>
+        <p class="page-head__desc">把选项交给指针，转完就认。</p>
+      </div>
+
+      <div class="empty-state">
+        <span class="empty-state__icon"><span data-icon="wheel"></span></span>
+        <p class="empty-state__title">转盘正在打磨中</p>
+        <p class="empty-state__desc">下一阶段就会把转盘、选项管理和保存功能装上来。</p>
+        <a class="btn btn--soft btn--sm" href="index.html">先回首页</a>
+      </div>
+    </main>
+
+    <footer id="site-footer" class="site-footer"></footer>
+    <nav id="tabbar" class="tabbar" aria-label="移动端导航"></nav>
+    <div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="false"></div>
+  </body>
+</html>

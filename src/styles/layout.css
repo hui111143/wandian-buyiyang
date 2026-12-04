@@ -1,0 +1,311 @@
+/* ==========================================================================
+   玩点不一样 · 站点骨架
+   页头 / 导航 / 手机底部标签栏 / 页脚 / 页面容器
+   ========================================================================== */
+
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: -60px;
+  z-index: 120;
+  padding: 8px 16px;
+  border-radius: var(--pill);
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
+  text-decoration: none;
+  transition: top 0.2s var(--ease-out);
+}
+
+.skip-link:focus-visible {
+  top: 12px;
+}
+
+/* ---------- 页头 ---------- */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(255, 252, 246, 0.78);
+  border-bottom: 1px solid transparent;
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+}
+
+.site-header.is-scrolled {
+  border-bottom-color: var(--line);
+  box-shadow: 0 6px 20px rgba(89, 72, 128, 0.06);
+  background: rgba(255, 252, 246, 0.92);
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  width: 100%;
+  max-width: var(--page-max);
+  min-height: var(--header-h);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--ink);
+  flex: none;
+}
+
+.brand__mark {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  background-image: linear-gradient(140deg, #b9a4f5, #ffb8d2);
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(160, 130, 230, 0.35);
+  transition: transform 0.3s var(--ease-bounce);
+}
+
+.brand:hover .brand__mark {
+  transform: rotate(-8deg) scale(1.06);
+}
+
+.brand__mark .icon {
+  width: 21px;
+  height: 21px;
+  stroke-width: 2;
+}
+
+.brand__name {
+  font-size: 17.5px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+}
+
+.brand__tag {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--ink-3);
+  text-transform: uppercase;
+}
+
+/* ---------- 桌面导航 ---------- */
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.site-nav__link {
+  position: relative;
+  padding: 0.42rem 0.95rem;
+  border-radius: var(--pill);
+  color: var(--ink-2);
+  font-size: 14.5px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: color 0.18s ease, background-color 0.18s ease;
+}
+
+.site-nav__link:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.site-nav__link[aria-current="page"] {
+  color: var(--lavender-deep);
+  background: var(--white);
+  box-shadow: var(--shadow-xs);
+}
+
+.header-cta {
+  flex: none;
+}
+
+/* ---------- 页面容器 ---------- */
+/* 用纵向 flex 撑满视口，保证内容少的页面（如空状态）页脚也贴底 */
+body.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.page-main {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 var(--gutter) 72px;
+  animation: page-in 0.5s var(--ease-out) both;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ---------- 页脚 ---------- */
+.site-footer {
+  border-top: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.5);
+  padding: 34px var(--gutter) 30px;
+}
+
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+}
+
+.footer-brand {
+  max-width: 34em;
+}
+
+.footer-brand__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15.5px;
+  font-weight: 800;
+}
+
+.footer-brand__title .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--lavender-deep);
+}
+
+.footer-brand p {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--ink-3);
+}
+
+.footer-meta {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  text-align: right;
+  line-height: 1.9;
+}
+
+.footer-meta strong {
+  color: var(--ink-2);
+  font-weight: 700;
+}
+
+/* ---------- 手机底部标签栏 ---------- */
+.tabbar {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --header-h: 60px;
+    --gutter: 16px;
+  }
+
+  body {
+    padding-bottom: calc(66px + env(safe-area-inset-bottom));
+  }
+
+  .header-inner {
+    justify-content: space-between;
+  }
+
+  .site-nav,
+  .header-cta {
+    display: none;
+  }
+
+  .brand__name {
+    font-size: 16.5px;
+  }
+
+  .page-main {
+    padding-bottom: 40px;
+  }
+
+  .site-footer {
+    padding: 26px 16px 22px;
+  }
+
+  .footer-inner {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .footer-meta {
+    text-align: left;
+  }
+
+  .tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    background: rgba(255, 253, 248, 0.94);
+    border-top: 1px solid var(--line);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 -8px 24px rgba(89, 72, 128, 0.06);
+  }
+
+  .tabbar__item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 5px 4px 4px;
+    border-radius: 14px;
+    color: var(--ink-3);
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: color 0.18s ease, background-color 0.18s ease;
+  }
+
+  .tabbar__item .icon {
+    width: 22px;
+    height: 22px;
+    stroke-width: 1.9;
+  }
+
+  .tabbar__item[aria-current="page"] {
+    color: var(--lavender-deep);
+    background: var(--lavender-soft);
+  }
+
+  .toast-root {
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    width: min(92vw, 400px);
+  }
+}

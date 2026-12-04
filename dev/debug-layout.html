@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>布局自检（开发用）</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        font-family: Consolas, monospace;
+        background: #111;
+        color: #9ef;
+        display: flex;
+        gap: 20px;
+      }
+      pre {
+        font-size: 14px;
+        line-height: 1.6;
+        white-space: pre-wrap;
+        width: 480px;
+      }
+      iframe {
+        width: 390px;
+        height: 1400px;
+        border: 2px solid #444;
+        background: #fff;
+        flex: none;
+      }
+    </style>
+  </head>
+  <body>
+    <iframe id="frame" src="/index.html"></iframe>
+    <pre id="out">loading...</pre>
+    <script>
+      const frame = document.getElementById('frame');
+      const out = document.getElementById('out');
+
+      frame.addEventListener('load', () => {
+        const doc = frame.contentDocument;
+        const win = frame.contentWindow;
+        const items = Array.from(doc.querySelectorAll('.tabbar__item'));
+        const tabbar = doc.querySelector('.tabbar');
+        const vw = doc.documentElement.clientWidth;
+
+        const overflow = Array.from(doc.querySelectorAll('body *'))
+          .filter((node) => node.getBoundingClientRect().right > vw + 1)
+          .slice(0, 10)
+          .map((node) => `${node.tagName}.${node.className} → ${Math.round(node.getBoundingClientRect().right)}`);
+
+        const report = {
+          viewport: vw,
+          scrollWidth: doc.documentElement.scrollWidth,
+          bodyScrollWidth: doc.body.scrollWidth,
+          tabbarWidth: tabbar ? Math.round(tabbar.getBoundingClientRect().width) : null,
+          tabbarDisplay: tabbar ? win.getComputedStyle(tabbar).display : null,
+          tabItemCount: items.length,
+          tabItemRects: items.map((n) => {
+            const r = n.getBoundingClientRect();
+            return `${Math.round(r.x)},${Math.round(r.width)}`;
+          }),
+          overflowing: overflow,
+        };
+        out.textContent = JSON.stringify(report, null, 2);
+      });
+    </script>
+  </body>
+</html>

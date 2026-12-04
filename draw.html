@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>幸运抽签 · 抽人 / 抽任务 / 随机分组 | 玩点不一样</title>
+    <meta name="description" content="输入名字或选项，随机抽取一个或多个，还能一键随机分组。" />
+    <meta name="theme-color" content="#fffcf6" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/layout.css" />
+    <link rel="stylesheet" href="/src/styles/tool.css" />
+    <script type="module" src="/src/js/pages/draw.js"></script>
+  </head>
+
+  <body class="page page--draw" data-page="draw">
+    <a class="skip-link" href="#main">跳到主要内容</a>
+    <header id="site-header" class="site-header"></header>
+
+    <main id="main" class="page-main">
+      <div class="page-head">
+        <span class="page-head__badge"><span data-icon="ticket"></span>幸运抽签箱</span>
+        <h1 class="page-head__title">幸运抽签</h1>
+        <p class="page-head__desc">抽人、抽任务、随机分组，公平这件事交给随机。</p>
+      </div>
+
+      <div class="empty-state">
+        <span class="empty-state__icon"><span data-icon="ticket"></span></span>
+        <p class="empty-state__title">签筒还没做好</p>
+        <p class="empty-state__desc">下一阶段会带来抽取、不重复抽签和随机分组。</p>
+        <a class="btn btn--soft btn--sm" href="index.html">先回首页</a>
+      </div>
+    </main>
+
+    <footer id="site-footer" class="site-footer"></footer>
+    <nav id="tabbar" class="tabbar" aria-label="移动端导航"></nav>
+    <div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="false"></div>
+  </body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "wandian-buyiyang",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "玩点不一样 —— 一个小而可爱的随机趣味工具站",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  }
+}

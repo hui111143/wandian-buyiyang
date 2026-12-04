@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>玩点不一样 · 生活有点无聊？来点随机的惊喜</title>
+    <meta
+      name="description"
+      content="玩点不一样：随机转盘、今日灵感、幸运抽签三个小工具。选择困难、突然无聊、聚会分人的时候，来一点真的随机。免登录，数据只存在你的浏览器里。"
+    />
+    <meta name="theme-color" content="#fffcf6" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/layout.css" />
+    <link rel="stylesheet" href="/src/styles/home.css" />
+    <script type="module" src="/src/js/pages/home.js"></script>
+  </head>
+
+  <body class="page page--home" data-page="home">
+    <a class="skip-link" href="#main">跳到主要内容</a>
+    <header id="site-header" class="site-header"></header>
+
+    <main id="main" class="page-main">
+      <!-- Hero -->
+      <section class="hero">
+        <div class="hero__copy">
+          <span class="hero__badge"><span class="dot"></span>免登录 · 打开就能玩 · v0.1</span>
+          <h1 class="hero__title">玩点<span class="hl">不一样</span></h1>
+          <p class="hero__lead">生活有点无聊？来点随机的惊喜。</p>
+          <p class="hero__desc">
+            选不出来、想不出、分不均的时候，把「随便」交给一点点随机。<br />
+            三个小工具，两秒钟上手，没有注册，也没有广告。
+          </p>
+          <div class="hero__actions">
+            <a class="btn btn--primary btn--lg" href="wheel.html">
+              先转个盘<span data-icon="arrowRight"></span>
+            </a>
+            <a class="btn btn--lg" href="inspiration.html">随便看看灵感</a>
+          </div>
+          <ul class="hero__meta">
+            <li><span data-icon="check"></span>免登录</li>
+            <li><span data-icon="bookmark"></span>数据只存在本地</li>
+            <li><span data-icon="sparkles"></span>完全免费</li>
+          </ul>
+        </div>
+
+        <div class="hero-art" aria-hidden="true">
+          <span class="hero-art__glow"></span>
+          <div class="hero-wheel">
+            <span class="hero-wheel__pin"></span>
+          </div>
+          <div class="hero-art__hub">?</div>
+          <span class="float-note float-note--1"><span data-icon="bulb"></span>今天吃什么</span>
+          <span class="float-note float-note--2"><span data-icon="heart"></span>抽到「奶茶」</span>
+          <span class="hero-art__star hero-art__star--1">✦</span>
+          <span class="hero-art__star hero-art__star--2">✦</span>
+        </div>
+      </section>
+
+      <!-- 三个工具入口 -->
+      <section class="section" aria-labelledby="tools-title">
+        <div class="section__head">
+          <h2 class="section__title" id="tools-title">三个小工具，专治三种「随便」</h2>
+          <p class="section__sub">挑一个开始就行，都不需要登录</p>
+        </div>
+
+        <div class="tool-grid">
+          <a class="tool-card" href="wheel.html">
+            <span class="tool-card__icon"><span data-icon="wheel"></span></span>
+            <h3 class="tool-card__title">选择困难终结器</h3>
+            <p class="tool-card__desc">
+              吃什么、去哪玩、谁先上？把选项丢进转盘，交给一个真的会随机的指针。
+            </p>
+            <div class="tool-card__chips">
+              <span class="chip chip--lavender">自定义选项</span>
+              <span class="chip chip--lavender">平滑旋转</span>
+              <span class="chip chip--lavender">可分享</span>
+            </div>
+            <span class="tool-card__go">去转一下<span data-icon="arrowRight"></span></span>
+          </a>
+
+          <a class="tool-card tool-card--pink" href="inspiration.html">
+            <span class="tool-card__icon"><span data-icon="bulb"></span></span>
+            <h3 class="tool-card__title">今日灵感制造机</h3>
+            <p class="tool-card__desc">
+              5 个分类、100+ 条小灵感，专治「不知道干嘛」。看到喜欢的，顺手收藏。
+            </p>
+            <div class="tool-card__chips">
+              <span class="chip chip--pink">5 个分类</span>
+              <span class="chip chip--pink">一键收藏</span>
+            </div>
+            <span class="tool-card__go">抽一条灵感<span data-icon="arrowRight"></span></span>
+          </a>
+
+          <a class="tool-card tool-card--mint" href="draw.html">
+            <span class="tool-card__icon"><span data-icon="ticket"></span></span>
+            <h3 class="tool-card__title">幸运抽签箱</h3>
+            <p class="tool-card__desc">
+              抽人、抽任务、随机分组，聚会和开黑的公平裁判，避免每次都「你来吧」。
+            </p>
+            <div class="tool-card__chips">
+              <span class="chip chip--mint">不重复抽取</span>
+              <span class="chip chip--mint">随机分组</span>
+            </div>
+            <span class="tool-card__go">开始抽签<span data-icon="arrowRight"></span></span>
+          </a>
+        </div>
+      </section>
+
+      <!-- 项目说明 -->
+      <section class="section" aria-labelledby="about-title">
+        <div class="card about">
+          <div>
+            <h2 class="about__title" id="about-title">为什么会有这个网站？</h2>
+            <p class="about__text">
+              因为「随便」这两个字，经常让一群人卡在原地十分钟。这里不打算做万能工具箱，
+              只把三件小事做好：帮你选一个、给你一个念头、替大家抽一次。
+              页面上的东西都是手写的，没有广告，也没有偷偷统计你在点什么。
+            </p>
+          </div>
+          <ul class="about__list">
+            <li><span data-icon="check"></span>三个工具都围绕「随机」，但结果真实可复现</li>
+            <li><span data-icon="bookmark"></span>自定义内容、收藏、偏好只存在你的浏览器</li>
+            <li><span data-icon="users"></span>不收集你输入的名字，分享链接只带转盘本身</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer id="site-footer" class="site-footer"></footer>
+    <nav id="tabbar" class="tabbar" aria-label="移动端导航"></nav>
+    <div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="false"></div>
+  </body>
+</html>

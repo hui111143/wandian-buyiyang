@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>图标预览（开发用，最终会删除）</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 28px;
+        background: #fffcf6;
+        font-family: "Microsoft YaHei", sans-serif;
+        color: #3d3350;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0 0 18px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 14px;
+      }
+      .cell {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding: 14px 6px;
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: 0 2px 10px rgba(89, 72, 128, 0.08);
+      }
+      .cell .icon {
+        width: 48px;
+        height: 48px;
+        fill: none;
+        stroke: #7f63d4;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .cell span {
+        font-size: 11px;
+        color: #9b91ad;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin-top: 22px;
+        padding: 16px;
+        border-radius: 16px;
+        background: #fff;
+        font-size: 14px;
+        color: #6d6280;
+      }
+      .row .icon {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        color: #7f63d4;
+      }
+    </style>
+    <script type="module">
+      import { ICON_NAMES, icon } from '/src/js/core/icons.js';
+
+      const grid = document.getElementById('grid');
+      for (const name of ICON_NAMES) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.innerHTML = icon(name);
+        const label = document.createElement('span');
+        label.textContent = name;
+        cell.append(label);
+        grid.append(cell);
+      }
+
+      document.getElementById('small').innerHTML = ICON_NAMES.slice(0, 12)
+        .map(() => icon('check'))
+        .join('') + '<span>18px 实际大小对比</span>';
+    </script>
+  </head>
+  <body>
+    <h1>图标预览 · 48px</h1>
+    <div class="grid" id="grid"></div>
+    <div class="row" id="small"></div>
+  </body>
+</html>
