@@ -13,7 +13,8 @@ import {
   segmentAngle,
   segmentAtPointer,
 } from '../src/js/pages/wheel/geometry.js';
-import { normalizeName, normalizeOptions } from '../src/js/pages/wheel/store.js';
+import { normalizeName, normalizeOptions, findDuplicateOption } from '../src/js/pages/wheel/store.js';
+import { readSharedWheel } from '../src/js/pages/wheel/share-link.js';
 
 const results = [];
 
@@ -200,6 +201,55 @@ test('转盘名称会去空白并截断', () => {
   equal(normalizeName('  今天吃什么  '), '今天吃什么');
   equal(normalizeName('A'.repeat(50)).length, 20);
   equal(normalizeName(null), '');
+});
+
+/* ---------------------------------------------------------- 重复选项规则 */
+
+test('重复选项检测忽略首尾空格', () => {
+  equal(findDuplicateOption(['火锅', ' 火锅 ']), '火锅');
+  equal(findDuplicateOption(['  日料', '日料  ']), '日料');
+});
+
+test('没有重复或只有空项时返回 null', () => {
+  equal(findDuplicateOption(['火锅', '日料']), null);
+  equal(findDuplicateOption(['', '  ', '火锅']), null);
+  equal(findDuplicateOption([]), null);
+  equal(findDuplicateOption(null), null);
+});
+
+test('重复判断区分大小写与中间空格', () => {
+  equal(findDuplicateOption(['Pizza', 'pizza']), null);
+  equal(findDuplicateOption(['火锅 店', '火锅店']), null);
+});
+
+/* ------------------------------------------------------------ 分享解析 */
+
+test('只有 1 个选项的分享链接视为无效', () => {
+  const token = encodeShare({ v: 1, n: '独苗', o: ['只有一个'] });
+  const result = readSharedWheel(`?w=${token}`);
+  equal(result.status, 'invalid');
+  equal(result.reason, 'options-count');
+});
+
+test('分享链接里有重复选项时视为无效', () => {
+  const token = encodeShare({ v: 1, n: '重复盘', o: ['火锅', ' 火锅 '] });
+  const result = readSharedWheel(`?w=${token}`);
+  equal(result.status, 'invalid');
+  equal(result.reason, 'duplicate');
+});
+
+test('中文与表情的分享链接可以正确解析', () => {
+  const token = encodeShare({ v: 1, n: '周末🍿', o: ['看电影🎬', '去露营⛺'] });
+  const result = readSharedWheel(`?w=${token}`);
+  equal(result.status, 'ok');
+  equal(result.name, '周末🍿');
+  equal(result.options.length, 2);
+  equal(result.options[1], '去露营⛺');
+});
+
+test('没有分享参数时返回 none', () => {
+  equal(readSharedWheel('').status, 'none');
+  equal(readSharedWheel('?x=1').status, 'none');
 });
 
 test('存储 key 与迁移表符合规范', () => {

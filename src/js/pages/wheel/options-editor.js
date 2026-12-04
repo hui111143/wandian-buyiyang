@@ -48,12 +48,14 @@ export function createOptionsEditor({ listEl, countEl, onChange }) {
     input.disabled = disabled;
 
     input.addEventListener('input', () => {
+      if (disabled) return; // 锁定时连程序化事件也不生效
       options[index] = input.value;
       input.removeAttribute('aria-invalid');
       notify(false);
     });
 
     input.addEventListener('blur', () => {
+      if (disabled) return;
       const trimmed = input.value.trim();
       if (trimmed !== input.value) {
         input.value = trimmed;
@@ -133,6 +135,15 @@ export function createOptionsEditor({ listEl, countEl, onChange }) {
       disabled = Boolean(flag);
       listEl.querySelectorAll('.option-row__input, .option-row__del').forEach((node) => {
         node.disabled = disabled;
+      });
+    },
+
+    /** 把重复的选项标红；传 null 清除所有标记 */
+    markDuplicate(value) {
+      const target = value ? String(value).trim() : '';
+      listEl.querySelectorAll('.option-row__input').forEach((input) => {
+        if (target && input.value.trim() === target) input.setAttribute('aria-invalid', 'true');
+        else input.removeAttribute('aria-invalid');
       });
     },
 

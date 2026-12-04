@@ -64,7 +64,8 @@ export function readSharedWheel(search = window.location.search) {
   if (payload.v !== 1) return { status: 'invalid', reason: 'version' };
   if (typeof payload.n !== 'string') return { status: 'invalid', reason: 'name' };
   if (!Array.isArray(payload.o)) return { status: 'invalid', reason: 'options' };
-  if (payload.o.length < 1 || payload.o.length > MAX_OPTIONS) {
+  // 只有 1 个选项的转盘没法转，直接视为无效，避免「提示可以转但转不了」
+  if (payload.o.length < 2 || payload.o.length > MAX_OPTIONS) {
     return { status: 'invalid', reason: 'options-count' };
   }
 
@@ -74,12 +75,16 @@ export function readSharedWheel(search = window.location.search) {
   }
 
   const options = [];
+  const seen = new Set();
   for (const item of payload.o) {
     if (typeof item !== 'string') return { status: 'invalid', reason: 'option-type' };
     const option = item.trim();
     if (option.length === 0 || option.length > MAX_OPTION_LENGTH) {
       return { status: 'invalid', reason: 'option-length' };
     }
+    // 与产品规则一致：不允许重复选项，避免打开后才发现转不了
+    if (seen.has(option)) return { status: 'invalid', reason: 'duplicate' };
+    seen.add(option);
     options.push(option);
   }
 

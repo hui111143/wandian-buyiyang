@@ -126,8 +126,9 @@ export function createWheelCanvas({ canvas, wrap }) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
 
-    // 把当前角度写到 dataset，便于调试与自动化校验
+    // 把当前角度与扇区数写到 dataset，便于调试与自动化校验
     canvas.dataset.rotation = rotation.toFixed(2);
+    canvas.dataset.optionCount = String(options.length);
 
     const cx = size / 2;
     const cy = size / 2;
@@ -161,6 +162,8 @@ export function createWheelCanvas({ canvas, wrap }) {
   }
 
   function setOptions(next) {
+    // 动画进行中禁止替换选项，否则扇区数量会和正在转的动画对不上
+    if (spinning) return;
     options = Array.isArray(next) ? [...next] : [];
     draw();
   }

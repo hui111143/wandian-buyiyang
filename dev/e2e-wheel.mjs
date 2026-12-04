@@ -11,6 +11,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { encodeShare } from '../src/js/core/share.js';
 
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:5173';
 const PORT = Number(process.env.CDP_PORT || 9333);
@@ -235,6 +236,41 @@ const readSpinSnapshot = () =>
     return { normalized, index, count, result, atPointer: options[index], options };
   })()`);
 
+/** 临时让 LocalStorage 写入失败；failKey 为空表示全部写入都失败 */
+const patchStorage = (failKey, errorName = 'QuotaExceededError') =>
+  cdp.eval(`(() => {
+    window.__origSetItem = window.__origSetItem || Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      ${failKey ? `if (key === ${JSON.stringify(failKey)})` : 'if (true)'} {
+        const error = new Error('blocked');
+        error.name = ${JSON.stringify(errorName)};
+        throw error;
+      }
+      return window.__origSetItem.call(this, key, value);
+    };
+    return 'patched';
+  })()`);
+
+const restoreStorage = () =>
+  cdp.eval(`(() => {
+    if (window.__origSetItem) {
+      Storage.prototype.setItem = window.__origSetItem;
+      window.__origSetItem = null;
+    }
+    return 'restored';
+  })()`);
+
+/** 当前页面 + 存储里的关键状态，用来比对删除失败前后是否一致 */
+const storageSnapshot = () =>
+  cdp.eval(`(() => ({
+    name: document.getElementById('wheel-name').value,
+    tabCount: document.querySelectorAll('.wheel-tab').length,
+    stored: JSON.parse(localStorage.getItem('wdbd:wheel:list') || '[]').length,
+    ids: JSON.parse(localStorage.getItem('wdbd:wheel:list') || '[]').map((item) => item.id),
+    deleteLabel: document.getElementById('delete-btn').textContent.trim(),
+    errors: [...document.querySelectorAll('.toast--error')].map((node) => node.textContent.trim()),
+  }))()`);
+
 /* ---------------------------------------------------------------- 主流程 */
 
 let browser = null;
@@ -313,7 +349,134 @@ try {
     }
   });
 
-  /* ---------- E. 只剩一个选项 ---------- */
+  /* ---------- E. 旋转期间锁定 ---------- */
+  await test('旋转期间所有编辑入口都被锁住，画布与状态不变', async () => {
+    await click('#spin-btn');
+    await waitFor(`document.getElementById('wheel-result').dataset.state === 'spinning'`);
+
+    const during = await cdp.eval(`(() => {
+      const addInput = document.getElementById('option-input');
+      addInput.value = '偷偷加一个';
+      document.getElementById('options-add').requestSubmit();
+
+      const optionInput = document.querySelector('.option-row__input');
+      const originalOption = optionInput.value;
+      optionInput.value = '被改掉';
+      optionInput.dispatchEvent(new Event('input', { bubbles: true }));
+      optionInput.value = originalOption;
+
+      document.querySelector('.option-row__del').click();
+      document.querySelectorAll('.wheel-tab')[1]?.click();
+
+      const nameInput = document.getElementById('wheel-name');
+      const originalName = nameInput.value;
+      nameInput.value = '偷偷改名';
+      nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+      nameInput.value = originalName;
+
+      document.getElementById('save-btn').click();
+      document.getElementById('reset-btn').click();
+      document.getElementById('share-btn').click();
+      document.getElementById('delete-btn').click();
+
+      return {
+        optionCount: document.querySelectorAll('.option-row__input').length,
+        canvasCount: document.getElementById('wheel-canvas').dataset.optionCount,
+        nameValue: nameInput.value,
+        disabled: {
+          addInput: addInput.disabled,
+          name: nameInput.disabled,
+          save: document.getElementById('save-btn').disabled,
+          reset: document.getElementById('reset-btn').disabled,
+          tab: document.querySelectorAll('.wheel-tab')[1].disabled,
+          optionInput: optionInput.disabled,
+          optionDelete: document.querySelector('.option-row__del').disabled,
+        },
+      };
+    })()`);
+
+    equal(during.optionCount, 8, '旋转期间选项数量不应变化');
+    equal(during.canvasCount, '8', '旋转期间画布扇区数量不应变化');
+    equal(during.nameValue, '今天吃什么', '旋转期间名称不应被改掉');
+    Object.entries(during.disabled).forEach(([key, value]) => {
+      equal(value, true, `${key} 在旋转期间应被禁用`);
+    });
+
+    await waitFor(`document.getElementById('wheel-result').dataset.state === 'done'`, 20000);
+    const snapshot = await readSpinSnapshot();
+    equal(snapshot.atPointer, snapshot.result, '锁定期间的抽取结果必须与指针一致');
+
+    const after = await cdp.eval(`(() => ({
+      optionCount: document.querySelectorAll('.option-row__input').length,
+      nameValue: document.getElementById('wheel-name').value,
+      addDisabled: document.getElementById('option-input').disabled,
+      nameDisabled: document.getElementById('wheel-name').disabled,
+      optionDisabled: document.querySelector('.option-row__input').disabled,
+      tabDisabled: document.querySelectorAll('.wheel-tab')[1].disabled,
+    }))()`);
+
+    equal(after.optionCount, 8, '锁定结束后选项应保持原样');
+    equal(after.nameValue, '今天吃什么', '锁定结束后名称应保持原样');
+    equal(after.addDisabled, false, '结束后添加框应恢复');
+    equal(after.nameDisabled, false, '结束后名称应恢复');
+    equal(after.optionDisabled, false, '结束后选项编辑应恢复');
+    equal(after.tabDisabled, false, '结束后切换应恢复');
+
+    // 真的能改了：加一个再删掉
+    await cdp.eval(`(() => {
+      const input = document.getElementById('option-input');
+      input.value = '恢复测试';
+      document.getElementById('options-add').requestSubmit();
+      return true;
+    })()`);
+    equal((await optionValues()).length, 9, '结束动画后应能添加选项');
+    await cdp.eval(`document.querySelectorAll('.option-row__del')[8].click()`);
+    equal((await optionValues()).length, 8, '结束动画后应能删除选项');
+  });
+
+  /* ---------- F. 重复选项 ---------- */
+  await test('行内编辑不能制造重复选项', async () => {
+    const values = await optionValues();
+
+    await cdp.eval(`(() => {
+      const input = document.querySelectorAll('.option-row__input')[1];
+      input.value = ${JSON.stringify(values[0])};
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(120);
+
+    const state = await cdp.eval(`(() => ({
+      error: document.getElementById('option-error').hidden ? '' : document.getElementById('option-error').textContent,
+      spinDisabled: document.getElementById('spin-btn').disabled,
+      invalid: document.querySelectorAll('.option-row__input')[1].getAttribute('aria-invalid'),
+      hint: document.getElementById('wheel-hint').textContent,
+    }))()`);
+
+    assert(state.error.includes(values[0]), `应指出重复的选项：${state.error}`);
+    equal(state.spinDisabled, true, '有重复选项时不能旋转');
+    equal(state.invalid, 'true', '重复的输入框应被标记');
+    assert(state.hint.includes('重复'), `提示文案不对：${state.hint}`);
+
+    await cdp.eval(`document.querySelectorAll('.toast').forEach((node) => node.remove())`);
+    await click('#save-btn');
+    await waitFor(`!!document.querySelector('.toast')`);
+    const toast = await readText('.toast');
+    assert(toast.includes('重复'), `保存也必须被拦住：${toast}`);
+
+    await cdp.eval(`(() => {
+      const input = document.querySelectorAll('.option-row__input')[1];
+      input.value = '日料';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(120);
+
+    equal(await cdp.eval(`document.getElementById('spin-btn').disabled`), false, '改回后应能旋转');
+    equal(await readText('#option-error'), '', '错误提示应消失');
+  });
+
+  /* ---------- G. 只剩一个选项 ---------- */
   await test('只剩一个选项时不能旋转', async () => {
     for (let i = 0; i < 7; i += 1) {
       await cdp.eval(`document.querySelector('.option-row__del')?.click()`);
@@ -398,7 +561,62 @@ try {
     assert(options.includes('选项丙'), '刷新后选项内容不对');
   });
 
-  /* ---------- I. 删除已保存转盘 ---------- */
+  /* ---------- I. 删除失败：配额不足 ---------- */
+  await test('存储配额不足时删除转盘，状态保持不变', async () => {
+    const before = await storageSnapshot();
+
+    await patchStorage('wdbd:wheel:list');
+    await click('#delete-btn');
+    await click('#delete-btn');
+    await sleep(250);
+    const after = await storageSnapshot();
+    await restoreStorage();
+
+    equal(after.name, before.name, '删除失败后当前转盘不应变化');
+    equal(after.tabCount, before.tabCount, '删除失败后标签数量不应变化');
+    equal(after.stored, before.stored, '删除失败后本地数据不应变化');
+    equal(after.deleteLabel, '删除', '删除按钮应回到初始文案');
+    assert(
+      after.errors.some((text) => text.includes('存储空间已满')),
+      `应提示存储写满：${after.errors.join(' / ')}`,
+    );
+
+    // 探针：删除失败后内存里应该还认得这个转盘。
+    // 如果旧实现先改 state.wheels 再写存储，这里点保存会把它当成新转盘，id 会变。
+    await click('#save-btn');
+    await sleep(200);
+    const afterSave = await storageSnapshot();
+    equal(
+      JSON.stringify(afterSave.ids),
+      JSON.stringify(before.ids),
+      '删除失败后保存不应产生新的转盘 id',
+    );
+
+    await goto(`${BASE}/wheel.html`);
+    equal(await readValue('#wheel-name'), before.name, '刷新后转盘仍应存在');
+  });
+
+  /* ---------- J. 删除失败：存储不可用 ---------- */
+  await test('存储不可用时删除转盘，状态保持不变', async () => {
+    const before = await storageSnapshot();
+
+    await patchStorage('', 'SecurityError');
+    await click('#delete-btn');
+    await click('#delete-btn');
+    await sleep(250);
+    const after = await storageSnapshot();
+    await restoreStorage();
+
+    equal(after.name, before.name, '删除失败后当前转盘不应变化');
+    equal(after.tabCount, before.tabCount, '删除失败后标签数量不应变化');
+    equal(after.stored, before.stored, '删除失败后本地数据不应变化');
+    assert(
+      after.errors.some((text) => text.includes('保存失败')),
+      `应提示保存失败：${after.errors.join(' / ')}`,
+    );
+  });
+
+  /* ---------- K. 删除已保存转盘 ---------- */
   await test('删除已保存的转盘后本地数据同步更新', async () => {
     await click('#delete-btn');
     const confirming = await readText('#delete-btn');
@@ -440,7 +658,40 @@ try {
     equal(options.length, 8, '分享链接应还原全部选项');
   });
 
-  /* ---------- J. 无效分享链接 ---------- */
+  /* ---------- L. 只有 1 个选项的分享链接 ---------- */
+  await test('只有 1 个选项的分享链接被拒绝并给出提示', async () => {
+    const token = encodeShare({ v: 1, n: '独苗转盘', o: ['只有一个选项'] });
+    await goto(`${BASE}/wheel.html?w=${token}`);
+    await sleep(350);
+
+    const state = await cdp.eval(`(() => ({
+      name: document.getElementById('wheel-name').value,
+      count: document.querySelectorAll('.option-row__input').length,
+      toast: document.querySelector('.toast')?.textContent?.trim() || '',
+      spinDisabled: document.getElementById('spin-btn').disabled,
+    }))()`);
+
+    equal(state.name, '今天吃什么', '应回退到示例转盘');
+    equal(state.count, 8, '应加载完整示例');
+    assert(state.toast.includes('选项太少'), `应提示选项太少：${state.toast}`);
+    equal(state.spinDisabled, false, '回退后的示例必须能正常旋转');
+  });
+
+  /* ---------- M. 中文与表情的分享链接 ---------- */
+  await test('中文与表情的分享链接可以正常打开并旋转', async () => {
+    const token = encodeShare({ v: 1, n: '周末🍿', o: ['看电影🎬', '去露营⛺', '睡到自然醒'] });
+    await goto(`${BASE}/wheel.html?w=${token}`);
+    await sleep(300);
+
+    equal(await readValue('#wheel-name'), '周末🍿', '名称应还原');
+    const options = await optionValues();
+    equal(options.length, 3);
+    equal(options[0], '看电影🎬');
+    equal(options[2], '睡到自然醒');
+    equal(await cdp.eval(`document.getElementById('spin-btn').disabled`), false, '应能直接旋转');
+  });
+
+  /* ---------- N. 无效分享链接 ---------- */
   await test('无效分享链接不会让页面崩溃', async () => {
     cdp.clearEvents();
     await goto(`${BASE}/wheel.html?w=not-a-valid-token`);

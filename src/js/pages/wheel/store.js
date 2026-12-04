@@ -30,6 +30,26 @@ export function normalizeOptions(list) {
     .slice(0, MAX_OPTIONS);
 }
 
+/**
+ * 找出重复选项（忽略首尾空格，忽略空项）。
+ * 产品规则：第一版不允许重复选项，添加、编辑、保存、旋转前都用它把关。
+ * @param {unknown[]} list
+ * @returns {string|null} 重复出现的值，没有重复返回 null
+ */
+export function findDuplicateOption(list) {
+  if (!Array.isArray(list)) return null;
+
+  const seen = new Set();
+  for (const raw of list) {
+    if (typeof raw !== 'string') continue;
+    const key = raw.trim();
+    if (!key) continue;
+    if (seen.has(key)) return key;
+    seen.add(key);
+  }
+  return null;
+}
+
 function isValidWheel(wheel) {
   if (!wheel || typeof wheel !== 'object') return false;
   if (typeof wheel.id !== 'string' || wheel.id.length === 0) return false;

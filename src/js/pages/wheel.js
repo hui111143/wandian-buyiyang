@@ -49,6 +49,7 @@ const els = {
 
 const spinLabel = els.spin ? els.spin.querySelector('.btn__label') : null;
 const removeLabel = els.remove ? els.remove.querySelector('.btn__label') : null;
+const addSubmit = els.addForm ? els.addForm.querySelector('button[type="submit"]') : null;
 
 const state = {
   wheels: store.loadWheels(),
@@ -92,7 +93,10 @@ function presetWheel(preset) {
 
 function scheduleDraw() {
   clearTimeout(drawTimer);
+  // 旋转期间画布锁定，避免任何异步回调把动画用的选项换掉
+  if (state.spinning) return;
   drawTimer = setTimeout(() => {
+    if (state.spinning) return;
     wheelCanvas.setOptions(cleanOptions());
   }, 120);
 }
@@ -124,6 +128,7 @@ function createTab({ id, name, preset }) {
   button.className = preset ? 'wheel-tab wheel-tab--preset' : 'wheel-tab';
   button.dataset.wheelId = id;
   if (id === state.current.id) button.setAttribute('aria-current', 'true');
+  button.disabled = state.spinning;
 
   const label = document.createElement('span');
   label.textContent = name; // 用户内容只走 textContent
@@ -136,7 +141,8 @@ function createTab({ id, name, preset }) {
 function updateControls() {
   const options = cleanOptions();
   const hasEmpty = options.length !== state.current.options.length;
-  const canSpin = options.length >= 2 && !hasEmpty && !state.spinning;
+  const hasDuplicate = Boolean(store.findDuplicateOption(state.current.options));
+  const canSpin = options.length >= 2 && !hasEmpty && !hasDuplicate && !state.spinning;
 
   els.spin.disabled = !canSpin;
   if (spinLabel) spinLabel.textContent = state.hasSpun ? '再转一次' : '开始转';
@@ -153,11 +159,32 @@ function updateControls() {
     els.hint.textContent = '先添加选项，转盘才有东西可转';
   } else if (hasEmpty) {
     els.hint.textContent = '有空白选项，填好或删掉才能开始';
+  } else if (hasDuplicate) {
+    els.hint.textContent = `「${store.findDuplicateOption(state.current.options)}」重复了，改一下才能开始`;
   } else if (options.length < 2) {
     els.hint.textContent = '至少需要 2 个选项才能转';
   } else {
     els.hint.textContent = `共 ${options.length} 个选项，每个机会均等`;
   }
+}
+
+/**
+ * 统一切换「旋转中」的交互锁。
+ * 除了按钮，连名称、添加输入框、选项行和转盘标签一起锁上，
+ * 保证动画期间当前转盘的任何状态都不会被改动。
+ */
+function setBusy(flag) {
+  state.spinning = flag;
+
+  els.name.disabled = flag;
+  els.addInput.disabled = flag;
+  if (addSubmit) addSubmit.disabled = flag;
+  editor.setDisabled(flag);
+  els.tabs.querySelectorAll('.wheel-tab').forEach((tab) => {
+    tab.disabled = flag;
+  });
+
+  updateControls();
 }
 
 function setResultIdle() {
@@ -203,7 +230,7 @@ function loadWheel(wheel) {
   resetDeleteButton();
   resetClearButton();
   renderTabs();
-  updateControls();
+  setBusy(false);
 }
 
 function switchWheel(id) {
@@ -249,27 +276,52 @@ function autoSaveIfNeeded() {
 /* ---------------------------------------------------------------- 选项 */
 
 function handleOptionsChange(options) {
+  if (state.spinning) return; // 动画期间不接受任何选项变更
+
   state.current.options = options;
   state.dirty = true;
 
   scheduleDraw();
+  syncDuplicateState();
+}
+
+/**
+ * 统一处理「重复选项」：标记输入框、给出提示、刷新按钮状态。
+ * 重复判断忽略首尾空格，且不会拦截输入过程，只在结果上做限制。
+ */
+function syncDuplicateState() {
+  const duplicate = store.findDuplicateOption(state.current.options);
+
+  editor.markDuplicate(duplicate);
+  setOptionsError(duplicate ? `「${duplicate}」重复了，换一个吧` : '');
   updateControls();
 }
 
-function showAddError(message) {
+/** 选项区统一的错误提示位，内容只用 textContent 写入 */
+function setOptionsError(message) {
+  if (!message) {
+    els.addError.hidden = true;
+    els.addError.textContent = '';
+    return;
+  }
   els.addError.textContent = message;
   els.addError.hidden = false;
+}
+
+function showAddError(message) {
+  setOptionsError(message);
   els.addInput.setAttribute('aria-invalid', 'true');
 }
 
 function clearAddError() {
-  els.addError.hidden = true;
-  els.addError.textContent = '';
   els.addInput.removeAttribute('aria-invalid');
+  syncDuplicateState();
 }
 
 function handleAdd(event) {
   event.preventDefault();
+  if (state.spinning) return; // 双保险：按钮禁用之外再挡一层
+
   const value = els.addInput.value.trim();
 
   if (!value) {
@@ -282,7 +334,7 @@ function handleAdd(event) {
     return;
   }
   if (state.current.options.some((item) => item.trim() === value)) {
-    showAddError('这个选项已经有了');
+    showAddError(`「${value}」已经在列表里了`);
     return;
   }
 
@@ -330,13 +382,18 @@ async function handleSpin() {
     return;
   }
 
+  // 开始前再验一次唯一性，防止绕过界面直接改状态
+  const duplicate = store.findDuplicateOption(state.current.options);
+  if (duplicate) {
+    toastError(`「${duplicate}」重复了，先改一下`);
+    return;
+  }
+
   // 画布与实际参与抽取的列表必须完全一致
   wheelCanvas.setOptions(options);
 
-  state.spinning = true;
-  editor.setDisabled(true);
+  setBusy(true);
   setResultSpinning();
-  updateControls();
 
   const index = randomInt(options.length);
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -346,8 +403,7 @@ async function handleSpin() {
     duration: reduceMotion ? 900 : 4200,
   });
 
-  state.spinning = false;
-  editor.setDisabled(false);
+  setBusy(false);
 
   if (!completed) {
     setResultIdle();
@@ -371,6 +427,8 @@ function handleReset() {
 /* ---------------------------------------------------------------- 保存 */
 
 function handleSave() {
+  if (state.spinning) return; // 动画期间不允许改动保存状态
+
   const name = store.normalizeName(els.name.value);
   const options = cleanOptions();
 
@@ -385,6 +443,14 @@ function handleSave() {
   }
   if (options.length < 2) {
     toastError('至少要有 2 个有效选项');
+    return;
+  }
+
+  // 保存也必须拦重复，不能成为绕过校验的入口
+  const duplicate = store.findDuplicateOption(state.current.options);
+  if (duplicate) {
+    setOptionsError(`「${duplicate}」重复了，不能保存`);
+    toastError(`有重复选项「${duplicate}」，改一下再保存`);
     return;
   }
 
@@ -429,6 +495,8 @@ function resetDeleteButton() {
 }
 
 function handleDelete() {
+  if (state.spinning) return; // 动画期间不允许删除
+
   if (!isSaved(state.current.id)) {
     toast('示例转盘不能删除，保存一份就可以改了');
     return;
@@ -443,20 +511,32 @@ function handleDelete() {
   }
 
   resetDeleteButton();
-  state.wheels = state.wheels.filter((item) => item.id !== state.current.id);
 
-  const saved = store.persistWheels(state.wheels);
+  const targetId = state.current.id;
+  // 先算好新数组，写成功之前不动内存状态
+  const nextWheels = state.wheels.filter((item) => item.id !== targetId);
+
+  const saved = store.persistWheels(nextWheels);
   if (!saved.ok) {
+    // 保存失败：内存、页面、存储三者都保持原样
     toastError(storageMessage(saved.error));
     return;
   }
 
-  store.saveActiveId('');
+  const activeCleared = store.saveActiveId('');
+  if (!activeCleared.ok) {
+    console.warn('[玩点不一样] 清理当前转盘标记失败：', activeCleared.error);
+  }
+
   state.wheels = store.loadWheels();
 
   const next = state.wheels[0] || presetWheel(WHEEL_PRESETS[0]);
   loadWheel(next);
-  if (isSaved(next.id)) store.saveActiveId(next.id);
+
+  if (isSaved(next.id) && !store.saveActiveId(next.id).ok) {
+    console.warn('[玩点不一样] 记录当前转盘失败，下次会回到第一个');
+  }
+
   toastSuccess('已删除这个转盘');
 }
 
@@ -502,6 +582,8 @@ function hideShareFallback() {
 }
 
 async function handleShare() {
+  if (state.spinning) return;
+
   const options = cleanOptions();
   if (options.length < 2) {
     toastError('至少要有 2 个选项才能分享');
@@ -548,6 +630,7 @@ function bindEvents() {
   els.addInput.addEventListener('input', clearAddError);
 
   els.name.addEventListener('input', () => {
+    if (state.spinning) return;
     state.current.name = els.name.value;
     state.dirty = true;
   });
@@ -570,7 +653,11 @@ function init() {
   }
 
   if (shared.status === 'invalid') {
-    toastError('分享链接无效或已损坏，先给你一个示例转盘');
+    const reasons = {
+      'options-count': '这个分享的转盘选项太少（至少 2 个），先给你一个示例',
+      duplicate: '这个分享的转盘有重复选项，先给你一个示例',
+    };
+    toastError(reasons[shared.reason] || '分享链接无效或已损坏，先给你一个示例转盘');
   }
 
   const activeId = store.loadActiveId();
