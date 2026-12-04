@@ -10,7 +10,8 @@
  * 版本兼容
  *   数据结构版本号记录在 wdbd:meta 的 schema 字段里。
  *   升级时在 MIGRATIONS 里按版本号逐级补一个函数，migrate() 会从当前版本
- *   依次执行到 SCHEMA_VERSION；任何一步失败就停下来，不会写坏已有数据。
+ *   依次执行到 SCHEMA_VERSION。版本号必须连续，缺任何一步都整体失败；
+ *   步骤写入失败、版本号写入失败同样整体失败，schema 一律停在原版本。
  *
  * 异常处理
  *   浏览器禁用存储、隐私模式、写满配额、JSON 损坏，全部兜住：
@@ -218,10 +219,12 @@ const migrationApi = {
  * v1 是第一版基线：确保关键容器存在，且不迁移任何历史数据（本来也没有）。
  * 以后加字段时写 v2，migrate() 会自动把老用户从 1 升到 2。
  *
- * 约定：步骤内必须用 api.set() 写入（失败会抛错），
- *       并且步骤要可重复执行——版本号没记上时下次会重跑。
+ * 两条硬约定：
+ *   1. 步骤内必须用 api.set() 写入（失败会抛错，整步作废）；
+ *   2. 步骤必须可重复执行（幂等）——版本号没记上时下次会重跑。
+ * 版本号必须连续：缺少某一步时整体失败，绝不允许跳过它继续升级。
  */
-const MIGRATIONS = {
+export const MIGRATIONS = {
   1: (api) => {
     if (!api.has(KEYS.wheelList)) {
       api.set(KEYS.wheelList, []);
@@ -230,14 +233,52 @@ const MIGRATIONS = {
 };
 
 /**
- * 把本地数据升级到 SCHEMA_VERSION。
- * 只有所有步骤都成功、且版本号写入成功，才算迁移成功；
- * 任何一步失败都会停在失败的那一版，绝不提前标记完成。
+ * 迁移循环（纯逻辑，不读写存储）。
+ * 单独导出是为了能直接验证「缺步骤」「中途失败」这些边界，
+ * migrate() 内部走的就是这一段。
  *
- * @returns {{ ok: boolean, from: number, to: number, applied: number[], error?: string }}
- *   from    = 迁移前记录的版本
- *   to      = 本次结束后实际记录下来的版本（失败时等于 from）
- *   applied = 本次真正执行过的步骤（版本号没写成功时，下次会重跑）
+ * @param {{ from: number, target: number, migrations: Record<number, Function>, api: object }} options
+ * @returns {{ ok: boolean, applied: number[], failedAt: number|null, error: string|null }}
+ */
+export function applyMigrations({ from, target, migrations, api }) {
+  const applied = [];
+
+  for (let version = from + 1; version <= target; version += 1) {
+    const step = migrations[version];
+    if (typeof step !== 'function') {
+      // 关键：缺步骤绝不能 continue，否则 schema 会被推到没跑过迁移的版本
+      return { ok: false, applied, failedAt: version, error: 'missing-migration' };
+    }
+
+    try {
+      step(api);
+      // 走到这里说明该步骤内所有写入都成功了，才允许记为已应用
+      applied.push(version);
+    } catch (error) {
+      return {
+        ok: false,
+        applied,
+        failedAt: version,
+        error: (error && error.code) || 'migration',
+      };
+    }
+  }
+
+  return { ok: true, applied, failedAt: null, error: null };
+}
+
+/**
+ * 把本地数据升级到 SCHEMA_VERSION。
+ *
+ * 成功条件：所有步骤连续执行成功，且版本号成功写入 meta。
+ * 任何一步失败（缺步骤、写入失败、版本号写入失败）都整体失败，
+ * schema 保持在 from，绝不会返回一个没写进 meta 的版本号。
+ *
+ * @returns {{ ok: boolean, from: number, to: number, applied: number[], failedAt: number|null, error: string|null }}
+ *   from     = 迁移前 meta 里记录的版本
+ *   to       = 迁移后 meta 里实际记录的版本；失败时恒等于 from
+ *   applied  = 本次成功执行过的步骤（版本号没写成功时，下次会重跑）
+ *   failedAt = 失败发生在哪一版（成功时为 null）
  */
 export function migrate() {
   const meta = read(KEYS.meta, { schema: 0 }, (value) => !!value && typeof value === 'object');
@@ -245,35 +286,49 @@ export function migrate() {
   if (from < 0) from = 0;
 
   if (from >= SCHEMA_VERSION) {
-    return { ok: true, from, to: from, applied: [] };
+    return { ok: true, from, to: from, applied: [], failedAt: null, error: null };
   }
 
-  const applied = [];
-  for (let version = from + 1; version <= SCHEMA_VERSION; version += 1) {
-    const step = MIGRATIONS[version];
-    if (typeof step !== 'function') continue;
-    try {
-      step(migrationApi);
-      // 走到这里说明该步骤内所有写入都成功了，才允许记为已应用
-      applied.push(version);
-    } catch (error) {
-      return {
-        ok: false,
-        from,
-        to: version - 1,
-        applied,
-        error: (error && error.code) || 'migration',
-      };
-    }
+  const result = applyMigrations({
+    from,
+    target: SCHEMA_VERSION,
+    migrations: MIGRATIONS,
+    api: migrationApi,
+  });
+
+  if (!result.ok) {
+    // 什么都没记进 meta：to 必须是 from，不能是失败前那一版
+    return {
+      ok: false,
+      from,
+      to: from,
+      applied: result.applied,
+      failedAt: result.failedAt,
+      error: result.error,
+    };
   }
 
   const saved = write(KEYS.meta, { schema: SCHEMA_VERSION, savedAt: Date.now() });
   if (!saved.ok) {
-    // 数据可能已经写进去了，但版本号没记上：如实报失败，下次重跑（步骤本身可重复执行）
-    return { ok: false, from, to: from, applied, error: saved.error };
+    // 步骤数据可能已写入，但版本号没记上：如实报失败，下次重跑（步骤幂等）
+    return {
+      ok: false,
+      from,
+      to: from,
+      applied: result.applied,
+      failedAt: null,
+      error: saved.error,
+    };
   }
 
-  return { ok: true, from, to: SCHEMA_VERSION, applied };
+  return {
+    ok: true,
+    from,
+    to: SCHEMA_VERSION,
+    applied: result.applied,
+    failedAt: null,
+    error: null,
+  };
 }
 
 /* ---------------------------------------------------------------------------

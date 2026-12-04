@@ -4,7 +4,16 @@
  */
 
 import { boot } from '/src/js/app.js';
-import { KEYS, clearNamespace, migrate, read, setStorageBackend, write } from '/src/js/core/storage.js';
+import {
+  KEYS,
+  MIGRATIONS,
+  applyMigrations,
+  clearNamespace,
+  migrate,
+  read,
+  setStorageBackend,
+  write,
+} from '/src/js/core/storage.js';
 import { ICON_NAMES, icon } from '/src/js/core/icons.js';
 import { el, setStaticMarkup } from '/src/js/core/dom.js';
 import { toast } from '/src/js/core/toast.js';
@@ -196,6 +205,114 @@ test('写入失败后重试可以正常完成迁移', () => {
   assert(retry.ok, '第二次应当成功');
   equal([retry.from, retry.to], [0, 1]);
   equal(read(KEYS.meta, null).schema, 1);
+});
+
+test('缺失迁移步骤时整体失败，不会跳过该版本', () => {
+  const calls = [];
+  const res = applyMigrations({
+    from: 0,
+    target: 3,
+    migrations: {
+      1: (api) => api.set('k1', 1),
+      3: (api) => api.set('k3', 3),
+    },
+    api: {
+      has: () => false,
+      set: (key) => {
+        calls.push(key);
+        return true;
+      },
+    },
+  });
+
+  assert(res.ok === false, '缺步骤必须失败');
+  equal(res.error, 'missing-migration');
+  equal(res.failedAt, 2, '应停在缺失的版本 2');
+  equal(res.applied, [1], '只保留已经成功的第 1 步');
+  equal(calls, ['k1'], '缺失之后的第 3 步不得被执行');
+});
+
+test('多步迁移中后一步失败时只保留前面成功的步骤', () => {
+  const res = applyMigrations({
+    from: 0,
+    target: 3,
+    migrations: {
+      1: (api) => api.set('ok-1', 1),
+      2: () => {
+        const error = new Error('boom');
+        error.code = 'quota';
+        throw error;
+      },
+      3: () => {},
+    },
+    api: { has: () => false, set: () => true },
+  });
+
+  assert(res.ok === false, '中途失败必须整体失败');
+  equal(res.error, 'quota');
+  equal(res.failedAt, 2);
+  equal(res.applied, [1], '第 2 步失败，不应记为已应用');
+});
+
+test('缺少当前版本步骤时 migrate() 整体失败且不写版本号', () => {
+  const fake = createFakeStorage();
+  setStorageBackend(fake);
+
+  const backup = MIGRATIONS[1];
+  delete MIGRATIONS[1];
+  let failed;
+  try {
+    failed = migrate();
+  } finally {
+    MIGRATIONS[1] = backup;
+  }
+
+  assert(failed.ok === false, '缺步骤必须失败');
+  equal(failed.error, 'missing-migration');
+  equal(failed.failedAt, 1);
+  equal([failed.from, failed.to, failed.applied], [0, 0, []], 'schema 不得被推进');
+  equal(fake.getItem(KEYS.meta), null, '失败时不得写 wdbd:meta');
+
+  const retry = migrate();
+  assert(retry.ok, '步骤恢复后应能完成迁移');
+  equal(retry.to, 1, '成功后才允许把版本推进到 1');
+});
+
+test('迁移步骤可重复执行：已有数据不会被重置', () => {
+  const fake = createFakeStorage();
+  fake.setItem(KEYS.wheelList, JSON.stringify([{ id: 'keep-me' }]));
+  setStorageBackend(fake);
+
+  const res = migrate();
+  assert(res.ok, '应成功');
+  equal(res.to, 1);
+  equal(read(KEYS.wheelList, []), [{ id: 'keep-me' }], '已有转盘不能被清空');
+});
+
+test('步骤成功但版本号没记上时，重跑不会重复写入', () => {
+  const fake = createFakeStorage();
+  const originalSetItem = fake.setItem;
+  let failMetaOnce = true;
+  fake.setItem = (key, value) => {
+    if (key === KEYS.meta && failMetaOnce) {
+      failMetaOnce = false;
+      const error = new Error('quota');
+      error.name = 'QuotaExceededError';
+      throw error;
+    }
+    return originalSetItem(key, value);
+  };
+  setStorageBackend(fake);
+
+  const first = migrate();
+  assert(first.ok === false, '第一次应因版本号写入失败而报错');
+  equal(first.to, 0, '版本号没写成功时 to 必须留在 0');
+  equal(fake.getItem(KEYS.wheelList), '[]', '第 1 步的数据已经写入');
+
+  const second = migrate();
+  assert(second.ok, '重跑应成功');
+  equal([second.from, second.to, second.applied], [0, 1, [1]]);
+  equal(fake.getItem(KEYS.wheelList), '[]', '已存在的容器不应被重新初始化');
 });
 
 test('clearNamespace 不碰其他站点/项目的数据', () => {
