@@ -250,6 +250,11 @@ function updateControls(options = {}) {
     card.showIdle('填几个名字，就能开始抽了');
   } else if (exhausted) {
     card.showExhausted(`都抽完了，${items.length} 个名字全抽过一遍`);
+  } else if (card.getPhase() === 'empty') {
+    // 从「抽完」状态补充了名单：空态不再成立，切回待机。
+    // 只在卡片当前是空态时才切，正常编辑不会覆盖还站得住的结果卡。
+    const left = items.length - validDrawn(items).length;
+    card.showIdle(`名单更新了，还剩 ${left} 个没抽过`);
   }
 }
 
@@ -414,9 +419,11 @@ els.input.value = state.pool.items.join('\n');
 updateStats();
 updateControls();
 
+// 上次的进度提示。已经全抽完时不要覆盖 updateControls() 给出的「都抽完了」空态，
+// 否则会显示成「还剩 0 个」，和下面的提示条自相矛盾。
 if (state.pool.items.length > 0) {
   const drawn = validDrawn();
-  if (state.pool.mode === 'unique' && drawn.length > 0) {
+  if (state.pool.mode === 'unique' && drawn.length > 0 && drawn.length < state.pool.items.length) {
     card.showIdle(`上次已经抽了 ${drawn.length} 个，还剩 ${state.pool.items.length - drawn.length} 个`);
   }
 }

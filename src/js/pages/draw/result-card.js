@@ -13,6 +13,9 @@ const STEP_COUNT = 10; // 约 450ms
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function createDrawCard({ idle, idleText, result, name, label, empty, emptyText, random }) {
+  /** 当前显示的是哪一块：idle | result | empty */
+  let phase = 'idle';
+
   function hideAll() {
     idle.hidden = true;
     result.hidden = true;
@@ -24,6 +27,7 @@ export function createDrawCard({ idle, idleText, result, name, label, empty, emp
     hideAll();
     if (typeof message === 'string') idleText.textContent = message;
     idle.hidden = false;
+    phase = 'idle';
   }
 
   /** 抽完了 */
@@ -31,6 +35,7 @@ export function createDrawCard({ idle, idleText, result, name, label, empty, emp
     hideAll();
     emptyText.textContent = message;
     empty.hidden = false;
+    phase = 'empty';
   }
 
   /** 定格并播放一次弹入 */
@@ -54,6 +59,7 @@ export function createDrawCard({ idle, idleText, result, name, label, empty, emp
     hideAll();
     result.hidden = false;
     label.textContent = '抽到';
+    phase = 'result';
 
     if (!canAnimate) {
       settle(finalName);
@@ -68,5 +74,10 @@ export function createDrawCard({ idle, idleText, result, name, label, empty, emp
     settle(finalName);
   }
 
-  return { showIdle, showExhausted, reveal };
+  /** 当前显示的是哪一块，供页面判断是否需要切换 */
+  function getPhase() {
+    return phase;
+  }
+
+  return { showIdle, showExhausted, reveal, getPhase };
 }
