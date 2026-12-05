@@ -273,8 +273,9 @@ async function pick() {
   if (state.pool.mode === 'unique') {
     const name = pickUnique(items, state.pool.drawn);
     if (!name) {
-      card.showExhausted(`都抽完了，${items.length} 个名字全抽过一遍`);
-      updateControls();
+      // 已经抽完。此时按钮是禁用的，正常点不到；保留当前卡片，
+      // 不要把刚抽到的最后一人替换成空态
+      updateControls({ keepCard: true });
       return;
     }
 
