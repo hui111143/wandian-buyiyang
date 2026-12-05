@@ -28,7 +28,14 @@ const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:5173';
 const PAGES = [
   { path: '/', name: '首页', title: '玩点不一样', active: '首页' },
   { path: '/wheel.html', name: '随机转盘', title: '随机转盘', active: '随机转盘' },
-  { path: '/inspiration.html', name: '今日灵感', title: '今日灵感', active: '今日灵感' },
+  {
+    path: '/inspiration.html',
+    name: '今日灵感',
+    title: '今日灵感',
+    active: '今日灵感',
+    // 只校验结构存在；「生成后内容非空」由 E2E 负责（dump-dom 不点击）
+    mustInclude: ['id="inspiration-card"', 'id="inspiration-text"', 'id="inspiration-next"'],
+  },
   { path: '/draw.html', name: '幸运抽签', title: '幸运抽签', active: '幸运抽签' },
 ];
 
@@ -83,6 +90,8 @@ for (const page of PAGES) {
     ['当前页高亮（导航 + 标签栏各一处）', count(dom, 'aria-current="page"') === 2],
     ['页脚含版本号', dom.includes('v0.1')],
     ['无控制台错误', errors.length === 0],
+    // 按页补充的结构断言；没配 mustInclude 的页面行为与之前完全一致
+    ...(page.mustInclude || []).map((needle) => [`包含 ${needle}`, dom.includes(needle)]),
   ];
 
   checks.push({ name: page.name, url, assertions, errors, dom });

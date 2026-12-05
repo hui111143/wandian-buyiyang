@@ -1,0 +1,350 @@
+/* ==========================================================================
+   今日灵感制造机 · 页面专属样式
+   --------------------------------------------------------------------------
+   只写 .inspiration-* 与收藏列表的新类。
+   .card / .btn / .chip / .segmented / .empty-state 一律复用 base.css，
+   这里不重复定义（审核时可直接 grep 验证）。
+   ========================================================================== */
+
+.inspiration-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 20px;
+  align-items: start;
+  padding-bottom: 20px;
+}
+
+/* ---------------------------------------------------------------- 左侧主区 */
+
+.inspiration-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  /* grid item 默认 min-width: auto，分类条会把整页撑宽（转盘页踩过） */
+  min-width: 0;
+}
+
+.inspiration-panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.inspiration-panel__title {
+  font-size: 17px;
+}
+
+.inspiration-panel__note {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+/* 分类筛选：6 个分段在窄屏放不下，交给横向滚动 */
+.inspiration-filters {
+  min-width: 0;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.inspiration-filters::-webkit-scrollbar {
+  display: none;
+}
+
+.inspiration-filters .segmented {
+  flex-wrap: nowrap;
+}
+
+/* 卡片舞台：三块内容互斥，给固定最小高度避免切换时页面跳动 */
+.inspiration-stage {
+  display: flex;
+  align-items: stretch;
+  min-height: 232px;
+}
+
+.inspiration-stage > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 三块都用 display:flex 布局，会覆盖 hidden 的 UA 样式，这里显式收紧 */
+.inspiration-intro[hidden],
+.inspiration-card[hidden],
+.inspiration-empty[hidden] {
+  display: none;
+}
+
+/* 提示卡 */
+.inspiration-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 30px 24px;
+  border-radius: var(--r-lg);
+  border: 2px dashed var(--line-strong);
+  background: rgba(255, 255, 255, 0.55);
+  text-align: center;
+}
+
+.inspiration-intro__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: var(--pill);
+  background: var(--lavender-soft);
+  color: var(--lavender-deep);
+}
+
+.inspiration-intro__icon .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.inspiration-intro__title {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.inspiration-intro__desc {
+  max-width: 26em;
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: var(--ink-2);
+}
+
+/* 结果卡 */
+.inspiration-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 32px 26px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+  background: linear-gradient(158deg, var(--pink-soft), var(--lavender-soft) 78%);
+  text-align: center;
+}
+
+.inspiration-card__cat {
+  padding: 4px 12px;
+  border-radius: var(--pill);
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--pink-deep);
+}
+
+.inspiration-card__text {
+  font-size: 23px;
+  line-height: 1.7;
+  font-weight: 700;
+  color: var(--ink);
+  max-width: 22em;
+  word-break: break-word;
+}
+
+/* 每次换新内容时重新触发一次入场动画 */
+.inspiration-card.is-enter {
+  animation: inspiration-enter 320ms var(--ease-out) both;
+}
+
+@keyframes inspiration-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 空态 */
+.inspiration-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 28px 24px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.6);
+  text-align: center;
+}
+
+.inspiration-empty__text {
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--ink-2);
+}
+
+/* 按钮区 */
+.inspiration-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.inspiration-actions .btn {
+  flex: 1 1 160px;
+  justify-content: center;
+}
+
+.inspiration-hint {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+/* ---------------------------------------------------------------- 右侧收藏 */
+
+.inspiration-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px;
+  min-width: 0;
+}
+
+.inspiration-side__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.inspiration-side__title {
+  font-size: 17px;
+}
+
+.inspiration-side__count {
+  min-width: 24px;
+  padding: 2px 8px;
+  border-radius: var(--pill);
+  background: var(--pink-soft);
+  color: var(--pink-deep);
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.inspiration-side__empty {
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--ink-3);
+}
+
+.favorites-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  max-height: 420px;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.favorites-list:empty {
+  display: none;
+}
+
+.favorites-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink-2);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.favorites-item:hover {
+  background: var(--pink-soft);
+  border-color: var(--pink);
+}
+
+.favorites-item__cat {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--pink-deep);
+}
+
+/* ---------------------------------------------------------------- 响应式 */
+
+@media (max-width: 959px) {
+  .inspiration-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inspiration-stage {
+    min-height: 200px;
+  }
+
+  .inspiration-card__text {
+    font-size: 20px;
+  }
+
+  .favorites-list {
+    max-height: 260px;
+  }
+}
+
+@media (max-width: 480px) {
+  .inspiration-panel,
+  .inspiration-side {
+    padding: 18px;
+  }
+
+  .inspiration-card {
+    padding: 26px 18px;
+  }
+
+  .inspiration-card__text {
+    font-size: 18.5px;
+    line-height: 1.75;
+  }
+
+  .inspiration-actions .btn {
+    flex: 1 1 100%;
+  }
+}
+
+/* ------------------------------------------------------------ 减少动态效果 */
+
+[data-motion='reduce'] .inspiration-card.is-enter {
+  animation: inspiration-fade 120ms linear both;
+}
+
+@keyframes inspiration-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+[data-motion='reduce'] .favorites-item {
+  transition: none;
+}

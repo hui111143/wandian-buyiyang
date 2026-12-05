@@ -156,6 +156,14 @@ try {
     await sleep(400);
   }
 
+  // 可选：点击任意元素一次（灵感页生成、展开面板等场景）
+  if (args.click) {
+    await evaluate(
+      `document.querySelector(${JSON.stringify(String(args.click))})?.click()`,
+    );
+    await sleep(Number(args.wait || 500));
+  }
+
   if (full) {
     const metrics = await send('Page.getLayoutMetrics');
     const contentHeight = Math.ceil(metrics.cssContentSize.height);

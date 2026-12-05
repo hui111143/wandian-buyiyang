@@ -4,12 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>今日灵感 · 灵感制造机 | 玩点不一样</title>
-    <meta name="description" content="5 个分类、100+ 条小灵感，随机抽一条，专治不知道干嘛。" />
+    <meta name="description" content="5 个分类、110 条小灵感，随机抽一条，专治不知道干嘛。" />
     <meta name="theme-color" content="#fffcf6" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="stylesheet" href="/src/styles/base.css" />
     <link rel="stylesheet" href="/src/styles/layout.css" />
     <link rel="stylesheet" href="/src/styles/tool.css" />
+    <link rel="stylesheet" href="/src/styles/inspiration.css" />
     <script type="module" src="/src/js/pages/inspiration.js"></script>
   </head>
 
@@ -24,11 +25,61 @@
         <p class="page-head__desc">不知道干嘛的时候，让随机替你出个主意。</p>
       </div>
 
-      <div class="empty-state">
-        <span class="empty-state__icon"><span data-icon="bulb"></span></span>
-        <p class="empty-state__title">灵感还在路上</p>
-        <p class="empty-state__desc">下一阶段会放满 100 条小灵感，还能收藏。</p>
-        <a class="btn btn--soft btn--sm" href="index.html">先回首页</a>
+      <div class="inspiration-layout">
+        <section class="card inspiration-panel" aria-labelledby="inspiration-panel-title">
+          <div class="inspiration-panel__head">
+            <h2 class="inspiration-panel__title" id="inspiration-panel-title">抽一条灵感</h2>
+            <span class="inspiration-panel__note">5 个分类 · 110 条</span>
+          </div>
+
+          <div class="inspiration-filters" id="inspiration-filters">
+            <div class="segmented" role="group" aria-label="灵感分类"></div>
+          </div>
+
+          <div class="inspiration-stage">
+            <div class="inspiration-intro" id="inspiration-intro">
+              <span class="inspiration-intro__icon" data-icon="sparkles"></span>
+              <p class="inspiration-intro__title">今天想做点什么？</p>
+              <p class="inspiration-intro__desc">点下面的按钮，随机给你一个能立刻做的小点子。</p>
+            </div>
+
+            <article class="inspiration-card" id="inspiration-card" hidden aria-live="polite">
+              <span class="inspiration-card__cat" id="inspiration-cat"></span>
+              <p class="inspiration-card__text" id="inspiration-text"></p>
+            </article>
+
+            <div class="inspiration-empty" id="inspiration-empty" hidden>
+              <p class="inspiration-empty__text" id="inspiration-empty-text">这个分类暂时没有内容</p>
+              <button class="btn btn--soft btn--sm" id="inspiration-reset" type="button">
+                看看全部灵感
+              </button>
+            </div>
+          </div>
+
+          <div class="inspiration-actions">
+            <button class="btn" id="inspiration-next" type="button">
+              <span data-icon="sparkles"></span>
+              <span class="btn__label" id="inspiration-next-label">给我一点灵感</span>
+            </button>
+            <button class="btn btn--soft" id="inspiration-fav" type="button" aria-pressed="false" disabled>
+              <span data-icon="bookmark"></span>
+              <span class="btn__label" id="inspiration-fav-label">收藏</span>
+            </button>
+          </div>
+
+          <p class="inspiration-hint" id="inspiration-hint">5 个分类，110 条小灵感，每个机会均等</p>
+        </section>
+
+        <aside class="card inspiration-side" aria-labelledby="favorites-title">
+          <div class="inspiration-side__head">
+            <h2 class="inspiration-side__title" id="favorites-title">我的收藏</h2>
+            <span class="inspiration-side__count" id="favorites-count">0</span>
+          </div>
+          <ul class="favorites-list" id="favorites-list"></ul>
+          <p class="inspiration-side__empty" id="favorites-empty">
+            收藏功能会在下一阶段接上，现在先把灵感抽起来。
+          </p>
+        </aside>
       </div>
     </main>
 
