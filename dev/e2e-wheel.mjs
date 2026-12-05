@@ -783,6 +783,225 @@ try {
     equal(cdp.pageErrors().length, 0, `页面不应报错：${cdp.pageErrors().join(' | ')}`);
   });
 
+  /* ---------- O. 新盘保存失败后重试 ---------- */
+  await test('新转盘首次保存失败，恢复后重试只产生一条记录', async () => {
+    await goto(`${BASE}/wheel.html`);
+    await cdp.eval('localStorage.clear(); "cleared"');
+    await goto(`${BASE}/wheel.html`);
+
+    await cdp.eval(`(() => {
+      const name = document.getElementById('wheel-name');
+      name.value = '失败重试盘';
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+
+      const input = document.getElementById('option-input');
+      for (const value of ['甲', '乙']) {
+        input.value = value;
+        document.getElementById('options-add').requestSubmit();
+      }
+      return true;
+    })()`);
+    await sleep(120);
+
+    // 第一次保存：写入直接失败
+    await patchStorage('wdbd:wheel:list');
+    await click('#save-btn');
+    await sleep(220);
+
+    const failed = await cdp.eval(`(() => ({
+      raw: localStorage.getItem('wdbd:wheel:list'),
+      tabs: [...document.querySelectorAll('.wheel-tab')].map((node) => node.textContent.trim()),
+      errors: [...document.querySelectorAll('.toast--error')].map((node) => node.textContent.trim()),
+    }))()`);
+    await restoreStorage();
+
+    equal(
+      JSON.parse(failed.raw || '[]').length,
+      0,
+      `保存失败时不应写入任何转盘：${failed.raw}`,
+    );
+    assert(
+      !failed.tabs.includes('失败重试盘'),
+      `保存失败后标签不应出现新转盘：${failed.tabs.join(' / ')}`,
+    );
+    assert(
+      failed.errors.some((text) => text.includes('保存失败') || text.includes('已满')),
+      `应有明确的保存失败提示：${failed.errors.join(' / ')}`,
+    );
+
+    // 恢复存储后再保存一次：不能留下幽灵盘
+    await click('#save-btn');
+    await sleep(250);
+
+    const after = await cdp.eval(`(() => {
+      const list = JSON.parse(localStorage.getItem('wdbd:wheel:list') || '[]');
+      return { count: list.length, names: list.map((item) => item.name) };
+    })()`);
+
+    equal(after.count, 1, '重试保存后只能有一条记录，不能出现幽灵转盘');
+    equal(after.names[0], '失败重试盘', '保存下来的应该是这个转盘');
+  });
+
+  /* ---------- P. 已保存盘修改后写入失败 ---------- */
+  await test('已保存转盘修改后写入失败，存储与页面保持旧值', async () => {
+    const before = await cdp.eval(`(() => {
+      const list = JSON.parse(localStorage.getItem('wdbd:wheel:list') || '[]');
+      return { name: list[0]?.name, options: list[0]?.options, id: list[0]?.id };
+    })()`);
+
+    await cdp.eval(`(() => {
+      const name = document.getElementById('wheel-name');
+      name.value = '不该被保存的名字';
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(90);
+
+    await patchStorage('wdbd:wheel:list');
+    await click('#save-btn');
+    await sleep(220);
+
+    const failed = await cdp.eval(`(() => ({
+      stored: JSON.parse(localStorage.getItem('wdbd:wheel:list') || '[]')[0],
+      input: document.getElementById('wheel-name').value,
+      tabs: [...document.querySelectorAll('.wheel-tab')].map((node) => node.textContent.trim()),
+      errors: [...document.querySelectorAll('.toast--error')].map((node) => node.textContent.trim()),
+    }))()`);
+    await restoreStorage();
+
+    equal(failed.stored.name, before.name, '存储里的名称不能被改掉');
+    equal(failed.stored.id, before.id, '存储里的 id 不能被换掉');
+    equal(failed.input, '不该被保存的名字', '保存失败后输入框应保留用户输入，不能悄悄回滚');
+    assert(
+      failed.errors.some((text) => text.includes('保存失败') || text.includes('已满')),
+      `应提示保存失败：${failed.errors.join(' / ')}`,
+    );
+    assert(
+      !failed.tabs.includes('不该被保存的名字'),
+      `标签不应显示未保存成功的名字：${failed.tabs.join(' / ')}`,
+    );
+
+    // 刷新后仍是旧值，说明没有留下「已保存」的假象
+    await goto(`${BASE}/wheel.html`);
+    equal(await readValue('#wheel-name'), before.name, '刷新后应是存储里的旧名字');
+  });
+
+  /* ---------- Q. 自动保存失败时阻止切换 ---------- */
+  await test('自动保存失败时阻止切换，编辑内容不丢', async () => {
+    const currentName = await readValue('#wheel-name');
+
+    await cdp.eval(`(() => {
+      const name = document.getElementById('wheel-name');
+      name.value = '自动保存测试名';
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(90);
+
+    await patchStorage('wdbd:wheel:list');
+    await click('.wheel-tab--preset');
+    await sleep(260);
+
+    const blocked = await cdp.eval(`(() => ({
+      input: document.getElementById('wheel-name').value,
+      current: [...document.querySelectorAll('.wheel-tab')]
+        .filter((node) => node.getAttribute('aria-current') === 'true')
+        .map((node) => node.textContent.trim()),
+      stored: JSON.parse(localStorage.getItem('wdbd:wheel:list') || '[]').map((item) => item.name),
+      errors: [...document.querySelectorAll('.toast--error')].map((node) => node.textContent.trim()),
+    }))()`);
+    await restoreStorage();
+
+    equal(blocked.input, '自动保存测试名', '切换被拦下后，编辑内容必须还在');
+    equal(blocked.current.join(''), currentName, '当前转盘不应被切走');
+    assert(
+      blocked.errors.some((text) => text.includes('保存失败') || text.includes('已满')),
+      `应提示自动保存失败：${blocked.errors.join(' / ')}`,
+    );
+    assert(
+      !blocked.stored.includes('自动保存测试名'),
+      `自动保存失败时不应写入存储：${blocked.stored.join(' / ')}`,
+    );
+
+    // 存储恢复后再切一次：这次会先把修改存下来，再正常切换
+    await click('.wheel-tab--preset');
+    await waitFor(`document.getElementById('wheel-name').value === '今天吃什么'`);
+    const savedName = await cdp.eval(
+      `JSON.parse(localStorage.getItem('wdbd:wheel:list') || '[]')[0]?.name ?? ''`,
+    );
+    equal(savedName, '自动保存测试名', '重试切换时应把改动存下来');
+  });
+
+  /* ---------- R. 达到 20 个上限 ---------- */
+  await test('已存 20 个转盘时不能静默挤掉旧盘', async () => {
+    const seeds = Array.from({ length: 20 }, (_, index) => ({
+      id: `w-seed-${String(index + 1).padStart(2, '0')}`,
+      name: `预置盘${String(index + 1).padStart(2, '0')}`,
+      options: ['甲', '乙'],
+      updatedAt: 1700000000000 - index * 1000,
+    }));
+
+    await cdp.eval(
+      `localStorage.setItem('wdbd:wheel:list', ${JSON.stringify(JSON.stringify(seeds))});
+       localStorage.removeItem('wdbd:wheel:active');
+       'seeded'`,
+    );
+    await goto(`${BASE}/wheel.html`);
+    await sleep(200);
+
+    equal(
+      await cdp.eval(`document.querySelectorAll('.wheel-tab').length`),
+      23,
+      '应为 20 个已保存盘 + 3 个示例盘',
+    );
+
+    // 切到未保存的示例盘，再存成第 21 个
+    await click('.wheel-tab--preset');
+    await waitFor(`document.getElementById('wheel-name').value === '今天吃什么'`);
+
+    await cdp.eval(`(() => {
+      const name = document.getElementById('wheel-name');
+      name.value = '第二十一个';
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+
+      const input = document.getElementById('option-input');
+      for (const value of ['丙', '丁']) {
+        input.value = value;
+        document.getElementById('options-add').requestSubmit();
+      }
+      return true;
+    })()`);
+    await sleep(120);
+
+    await click('#save-btn');
+    await sleep(260);
+
+    const result = await cdp.eval(`(() => {
+      const list = JSON.parse(localStorage.getItem('wdbd:wheel:list') || '[]');
+      return {
+        count: list.length,
+        ids: list.map((item) => item.id),
+        names: list.map((item) => item.name),
+        errors: [...document.querySelectorAll('.toast--error')].map((node) => node.textContent.trim()),
+      };
+    })()`);
+
+    equal(result.count, 20, '上限仍是 20 个');
+    equal(
+      JSON.stringify(result.ids),
+      JSON.stringify(seeds.map((item) => item.id)),
+      '20 个旧转盘必须原样保留，不能被悄悄挤掉',
+    );
+    assert(
+      !result.names.includes('第二十一个'),
+      '超出上限的新转盘不应被保存',
+    );
+    assert(
+      result.errors.some((text) => text.includes('20') && text.includes('最多')),
+      `应提示达到上限：${result.errors.join(' / ')}`,
+    );
+  });
+
   /* ---------- K. 手机布局 ---------- */
   await test('手机 390px 无横向溢出且标签栏可见', async () => {
     await cdp.send('Emulation.setDeviceMetricsOverride', {

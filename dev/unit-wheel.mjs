@@ -4,7 +4,7 @@
  * 覆盖：旋转角与扇区对应、随机数边界与分布、分享串编解码、数据清洗规则。
  */
 
-import { MIGRATIONS, KEYS } from '../src/js/core/storage.js';
+import { MIGRATIONS, KEYS, setStorageBackend } from '../src/js/core/storage.js';
 import { decodeShare, encodeShare, MAX_TOKEN_LENGTH } from '../src/js/core/share.js';
 import { randomInt } from '../src/js/core/random.js';
 import {
@@ -13,7 +13,13 @@ import {
   segmentAngle,
   segmentAtPointer,
 } from '../src/js/pages/wheel/geometry.js';
-import { normalizeName, normalizeOptions, findDuplicateOption } from '../src/js/pages/wheel/store.js';
+import {
+  MAX_WHEELS,
+  findDuplicateOption,
+  normalizeName,
+  normalizeOptions,
+  persistWheels,
+} from '../src/js/pages/wheel/store.js';
 import { readSharedWheel } from '../src/js/pages/wheel/share-link.js';
 
 const results = [];
@@ -257,6 +263,57 @@ test('存储 key 与迁移表符合规范', () => {
     assert(key.startsWith('wdbd:'), `key 必须以 wdbd: 开头：${key}`);
   });
   assert(typeof MIGRATIONS[1] === 'function', 'v1 迁移步骤必须存在');
+});
+
+/* -------------------------------------------------------------- 存储上限 */
+
+function createFakeStorage() {
+  const map = new Map();
+  return {
+    map,
+    getItem: (key) => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => map.set(key, String(value)),
+    removeItem: (key) => map.delete(key),
+    key: (index) => Array.from(map.keys())[index] ?? null,
+    get length() {
+      return map.size;
+    },
+  };
+}
+
+const makeWheels = (count) =>
+  Array.from({ length: count }, (_, index) => ({
+    id: `w-test-${index}`,
+    name: `测试盘${index}`,
+    options: ['甲', '乙'],
+    updatedAt: 1700000000000,
+  }));
+
+test('persistWheels 超过上限时返回 too-many，不静默截断', () => {
+  const fake = createFakeStorage();
+  setStorageBackend(fake);
+
+  const result = persistWheels(makeWheels(MAX_WHEELS + 1));
+  equal(result.ok, false);
+  equal(result.error, 'too-many');
+  equal(fake.getItem(KEYS.wheelList), null, '超限时一个字节都不该写入');
+
+  setStorageBackend(null);
+});
+
+test('persistWheels 正好上限时可以正常写入', () => {
+  const fake = createFakeStorage();
+  setStorageBackend(fake);
+
+  const wheels = makeWheels(MAX_WHEELS);
+  const result = persistWheels(wheels);
+  equal(result.ok, true);
+
+  const stored = JSON.parse(fake.getItem(KEYS.wheelList));
+  equal(stored.length, MAX_WHEELS);
+  equal(stored[0].id, wheels[0].id, '顺序不能被改，最旧的盘不能被挤掉');
+
+  setStorageBackend(null);
 });
 
 /* -------------------------------------------------------------- 输出 */

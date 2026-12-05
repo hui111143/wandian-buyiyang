@@ -81,11 +81,21 @@ export function loadWheels() {
 }
 
 /**
+ * 写入转盘列表。
+ * 超过 MAX_WHEELS 时**不截断**：静默丢掉最旧的盘等于替用户删数据，
+ * 这里直接返回 too-many，由调用方提示用户先自己删一个。
  * @param {Array} wheels
  * @returns {{ ok: boolean, error: string|null }}
  */
 export function persistWheels(wheels) {
-  const safe = wheels.slice(0, MAX_WHEELS).map((wheel) => ({
+  if (!Array.isArray(wheels)) {
+    return { ok: false, error: 'invalid' };
+  }
+  if (wheels.length > MAX_WHEELS) {
+    return { ok: false, error: 'too-many' };
+  }
+
+  const safe = wheels.map((wheel) => ({
     id: wheel.id,
     name: wheel.name,
     options: [...wheel.options],

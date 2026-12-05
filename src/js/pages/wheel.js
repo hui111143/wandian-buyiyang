@@ -84,6 +84,7 @@ function isSaved(id) {
 function storageMessage(error) {
   if (error === 'quota') return '浏览器存储空间已满，保存失败';
   if (error === 'unavailable') return '当前浏览器禁用了本地存储，保存失败';
+  if (error === 'too-many') return `最多只能保存 ${store.MAX_WHEELS} 个转盘，先删一个再存`;
   return '保存失败，请稍后再试';
 }
 
@@ -237,7 +238,9 @@ function switchWheel(id) {
   if (state.spinning) return;
   if (id === state.current.id) return;
 
-  autoSaveIfNeeded();
+  // 自动保存失败就停在这里：切走了用户会以为改动已经存好
+  if (!autoSaveIfNeeded()) return;
+
   clearShareParam();
 
   const saved = state.wheels.find((item) => item.id === id);
@@ -254,23 +257,39 @@ function switchWheel(id) {
   }
 }
 
+/**
+ * 切换前把当前已保存转盘的改动写回去。
+ * @returns {boolean} true = 可以继续切换；false = 写入失败，调用方必须中止切换
+ */
 function autoSaveIfNeeded() {
-  if (!state.dirty || !isSaved(state.current.id)) return;
+  if (!state.dirty || !isSaved(state.current.id)) return true;
 
   const options = cleanOptions();
   const name = store.normalizeName(els.name.value);
-  if (!name || options.length < 2 || options.length !== state.current.options.length) return;
+  // 内容还不完整（没名字、少于 2 项、有空白项）时不自动保存，
+  // 这类编辑本来就不会落盘，按原行为直接放行
+  if (!name || options.length < 2 || options.length !== state.current.options.length) return true;
 
   const target = state.wheels.find((item) => item.id === state.current.id);
-  if (!target) return;
+  if (!target) return true;
 
-  target.name = name;
-  target.options = options;
-  target.updatedAt = Date.now();
-  if (store.persistWheels(state.wheels).ok) {
-    state.current.name = name;
-    state.dirty = false;
+  // 先拼出新数组，写成功之前不动 state.wheels
+  const nextWheels = state.wheels.map((item) =>
+    item.id === target.id
+      ? { ...item, name, options: [...options], updatedAt: Date.now() }
+      : item,
+  );
+
+  const saved = store.persistWheels(nextWheels);
+  if (!saved.ok) {
+    toastError(`${storageMessage(saved.error)}。改动还在，处理好存储再切换`);
+    return false;
   }
+
+  state.wheels = nextWheels;
+  state.current.name = name;
+  state.dirty = false;
+  return true;
 }
 
 /* ---------------------------------------------------------------- 选项 */
@@ -455,30 +474,38 @@ function handleSave() {
   }
 
   const existing = state.wheels.find((item) => item.id === state.current.id);
-  const now = Date.now();
-  let savedId;
 
-  if (existing) {
-    existing.name = name;
-    existing.options = options;
-    existing.updatedAt = now;
-    savedId = existing.id;
-  } else {
-    const wheel = { id: store.createWheelId(), name, options, updatedAt: now };
-    state.wheels.unshift(wheel);
-    savedId = wheel.id;
+  // 新建前先看上限：满了就让用户自己删，绝不静默挤掉最旧的盘
+  if (!existing && state.wheels.length >= store.MAX_WHEELS) {
+    toastError(`最多只能保存 ${store.MAX_WHEELS} 个转盘，先删一个再存`);
+    return;
   }
 
-  const saved = store.persistWheels(state.wheels);
+  const now = Date.now();
+  const savedId = existing ? existing.id : store.createWheelId();
+
+  // 先算出新数组，持久化成功之前不动 state.wheels
+  const nextWheels = existing
+    ? state.wheels.map((item) =>
+        item.id === existing.id
+          ? { ...item, name, options: [...options], updatedAt: now }
+          : item,
+      )
+    : [{ id: savedId, name, options: [...options], updatedAt: now }, ...state.wheels];
+
+  const saved = store.persistWheels(nextWheels);
   if (!saved.ok) {
     toastError(storageMessage(saved.error));
     return;
   }
 
-  state.wheels = store.loadWheels();
+  // 写成功之后才提交内存状态
+  state.wheels = nextWheels;
   state.current = { id: savedId, name, options: [...options] };
   state.dirty = false;
-  store.saveActiveId(savedId);
+  if (!store.saveActiveId(savedId).ok) {
+    console.warn('[玩点不一样] 记录当前转盘失败，下次会回到第一个');
+  }
   clearShareParam();
 
   renderTabs();

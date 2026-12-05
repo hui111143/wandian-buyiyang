@@ -162,6 +162,9 @@
   flex-direction: column;
   gap: 14px;
   padding: 22px;
+  /* grid item 默认 min-width: auto，会被标签栏的 min-content 撑宽；
+     允许收缩后标签栏才会在自己的 overflow-x 里横向滚动 */
+  min-width: 0;
 }
 
 .wheel-panel__head {
