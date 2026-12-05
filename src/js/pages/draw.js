@@ -222,7 +222,15 @@ function renderHint() {
   }
 }
 
-function updateControls() {
+/**
+ * 刷新按钮与提示，并按需切换结果卡。
+ * @param {{ keepCard?: boolean }} [options]
+ *   keepCard = true 时只更新控件与提示，不动结果卡。
+ *   抽中最后一人时必须用它：那一步之后状态已经是「抽完」，
+ *   但刚揭示的结果还得留在屏幕上，不能立刻被空态替换。
+ */
+function updateControls(options = {}) {
+  const keepCard = Boolean(options.keepCard);
   const items = effectiveItems();
   const empty = items.length === 0;
   const isUnique = state.pool.mode === 'unique';
@@ -235,6 +243,8 @@ function updateControls() {
   }
 
   renderHint();
+
+  if (keepCard) return;
 
   if (empty) {
     card.showIdle('填几个名字，就能开始抽了');
@@ -278,12 +288,14 @@ async function pick() {
 
     state.pool = nextPool;
     updateStats();
-    updateControls();
+    // 抽中的可能就是最后一人，这两处都保留结果卡，等 reveal 结束后再定
+    updateControls({ keepCard: true });
 
     state.animating = true;
     await card.reveal(name, items, { reduceMotion: motionQuery.matches });
     state.animating = false;
-    updateControls();
+    // 抽完时按钮禁用、提示改成「都抽完了」，但刚抽到的名字继续显示
+    updateControls({ keepCard: true });
     return;
   }
 
@@ -369,10 +381,29 @@ function handleInput() {
 
 /* ---------------------------------------------------------------- 初始化 */
 
+/**
+ * 离开页面前的尽力保存。
+ * 防抖窗口是 400ms，用户在这段时间内刷新或关页面会丢掉最后一次输入，
+ * 所以在这两个时机同步落一次盘。
+ *
+ * 边界：
+ *   - 已经存成功的（pending 为 null）不会重复写
+ *   - 写失败时 pending 保留，不提示成功，也不弹确认框
+ *   - 浏览器崩溃、被系统强杀时无法保证
+ */
+function flushOnLeave() {
+  flushPending();
+}
+
 function bindEvents() {
   els.input.addEventListener('input', handleInput);
   els.pick.addEventListener('click', pick);
   els.reset.addEventListener('click', reset);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushOnLeave();
+  });
+  window.addEventListener('pagehide', flushOnLeave);
 }
 
 bindEvents();
