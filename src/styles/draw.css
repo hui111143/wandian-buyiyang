@@ -1,0 +1,303 @@
+/* ==========================================================================
+   幸运抽签 · 页面专属样式
+   --------------------------------------------------------------------------
+   只写 .draw-* 新类。.card / .btn / .segmented / .field / .textarea
+   一律复用 base.css，这里不重复定义。
+   ========================================================================== */
+
+.draw-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 20px;
+  align-items: start;
+  padding-bottom: 20px;
+}
+
+/* ---------------------------------------------------------------- 左侧 */
+
+.draw-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px;
+  /* grid item 默认 min-width: auto，会被内容撑宽（转盘页与灵感页都踩过） */
+  min-width: 0;
+}
+
+.draw-panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.draw-panel__title {
+  font-size: 17px;
+}
+
+.draw-panel__count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.draw-input {
+  width: 100%;
+  min-height: 148px;
+  resize: vertical;
+  line-height: 1.9;
+  font-family: inherit;
+}
+
+.draw-note {
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  background: var(--butter-soft);
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #8a6a1f;
+}
+
+.draw-modes {
+  min-width: 0;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.draw-modes::-webkit-scrollbar {
+  display: none;
+}
+
+/* 结果舞台：三块互斥，固定最小高度避免切换时抖动 */
+.draw-stage {
+  display: flex;
+  align-items: stretch;
+  min-height: 184px;
+}
+
+.draw-stage > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* display: flex 会覆盖 hidden 的 UA 样式，这里显式收紧 */
+.draw-idle[hidden],
+.draw-result[hidden],
+.draw-empty[hidden] {
+  display: none;
+}
+
+.draw-idle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 24px;
+  border-radius: var(--r-lg);
+  border: 2px dashed var(--line-strong);
+  background: rgba(255, 255, 255, 0.55);
+  text-align: center;
+}
+
+.draw-idle__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: var(--pill);
+  background: var(--mint-soft);
+  color: var(--mint-deep);
+}
+
+.draw-idle__icon .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.draw-idle__text {
+  max-width: 26em;
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: var(--ink-2);
+}
+
+.draw-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 28px 24px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+  background: linear-gradient(158deg, var(--mint-soft), var(--lavender-soft) 82%);
+  text-align: center;
+}
+
+.draw-result__label {
+  padding: 3px 12px;
+  border-radius: var(--pill);
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mint-deep);
+}
+
+.draw-result__name {
+  font-size: 34px;
+  line-height: 1.4;
+  font-weight: 900;
+  color: var(--ink);
+  word-break: break-word;
+  /* 中间帧名字长短不一时保持高度稳定 */
+  min-height: 1.4em;
+}
+
+.draw-result.is-pop .draw-result__name {
+  animation: draw-pop 320ms var(--ease-bounce) both;
+}
+
+@keyframes draw-pop {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.5;
+  }
+  60% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.draw-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 24px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.6);
+  text-align: center;
+}
+
+.draw-empty__text {
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--ink-2);
+}
+
+.draw-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.draw-actions .btn {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.draw-hint {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+/* ---------------------------------------------------------------- 右侧 */
+
+.draw-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px;
+  min-width: 0;
+}
+
+.draw-side__title {
+  font-size: 17px;
+}
+
+.draw-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.draw-stats__item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid var(--line);
+}
+
+.draw-stats__item dt {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.draw-stats__item dd {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.draw-side__reset {
+  align-self: stretch;
+  justify-content: center;
+}
+
+.draw-side__note {
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--ink-3);
+}
+
+/* ---------------------------------------------------------------- 响应式 */
+
+@media (max-width: 959px) {
+  .draw-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .draw-stage {
+    min-height: 164px;
+  }
+
+  .draw-result__name {
+    font-size: 28px;
+  }
+}
+
+@media (max-width: 480px) {
+  .draw-panel,
+  .draw-side {
+    padding: 18px;
+  }
+
+  .draw-input {
+    min-height: 120px;
+  }
+
+  .draw-result__name {
+    font-size: 24px;
+  }
+}
+
+/* ------------------------------------------------------------ 减少动态效果 */
+
+[data-motion='reduce'] .draw-result.is-pop .draw-result__name {
+  animation: none;
+}

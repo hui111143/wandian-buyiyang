@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/src/styles/base.css" />
     <link rel="stylesheet" href="/src/styles/layout.css" />
     <link rel="stylesheet" href="/src/styles/tool.css" />
+    <link rel="stylesheet" href="/src/styles/draw.css" />
     <script type="module" src="/src/js/pages/draw.js"></script>
   </head>
 
@@ -24,11 +25,83 @@
         <p class="page-head__desc">抽人、抽任务、随机分组，公平这件事交给随机。</p>
       </div>
 
-      <div class="empty-state">
-        <span class="empty-state__icon"><span data-icon="ticket"></span></span>
-        <p class="empty-state__title">签筒还没做好</p>
-        <p class="empty-state__desc">下一阶段会带来抽取、不重复抽签和随机分组。</p>
-        <a class="btn btn--soft btn--sm" href="index.html">先回首页</a>
+      <div class="draw-layout">
+        <section class="card draw-panel" aria-labelledby="draw-panel-title">
+          <div class="draw-panel__head">
+            <h2 class="draw-panel__title" id="draw-panel-title">签筒</h2>
+            <span class="draw-panel__count" id="draw-count">共 0 个</span>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="draw-input">一行一个名字，也可以直接粘贴一整份</label>
+            <textarea
+              class="textarea draw-input"
+              id="draw-input"
+              rows="8"
+              spellcheck="false"
+              autocomplete="off"
+              placeholder="张三&#10;李四&#10;王五"
+            ></textarea>
+          </div>
+
+          <p class="draw-note" id="draw-note" hidden></p>
+
+          <div class="draw-modes" id="draw-modes">
+            <div class="segmented" role="group" aria-label="抽取模式"></div>
+          </div>
+
+          <div class="draw-stage">
+            <div class="draw-idle" id="draw-idle">
+              <span class="draw-idle__icon" data-icon="ticket"></span>
+              <p class="draw-idle__text" id="draw-idle-text">填几个名字，就能开始抽了</p>
+            </div>
+
+            <article class="draw-result" id="draw-result" hidden aria-live="polite">
+              <span class="draw-result__label" id="draw-result-label">抽到</span>
+              <p class="draw-result__name" id="draw-result-name"></p>
+            </article>
+
+            <div class="draw-empty" id="draw-empty" hidden>
+              <p class="draw-empty__text" id="draw-empty-text">都抽完了</p>
+            </div>
+          </div>
+
+          <div class="draw-actions">
+            <button class="btn" id="draw-pick" type="button" disabled>
+              <span data-icon="ticket"></span>
+              <span class="btn__label" id="draw-pick-label">抽一个</span>
+            </button>
+          </div>
+
+          <p class="draw-hint" id="draw-hint">名单只存在这台设备，不会上传</p>
+        </section>
+
+        <aside class="card draw-side" aria-labelledby="draw-side-title">
+          <h2 class="draw-side__title" id="draw-side-title">当前状态</h2>
+
+          <dl class="draw-stats">
+            <div class="draw-stats__item">
+              <dt>总人数</dt>
+              <dd id="stat-total">0</dd>
+            </div>
+            <div class="draw-stats__item">
+              <dt>已抽</dt>
+              <dd id="stat-drawn">0</dd>
+            </div>
+            <div class="draw-stats__item">
+              <dt>剩余</dt>
+              <dd id="stat-left">0</dd>
+            </div>
+          </dl>
+
+          <button class="btn btn--soft btn--sm draw-side__reset" id="draw-reset" type="button" disabled>
+            重置已抽记录
+          </button>
+
+          <p class="draw-side__note" id="draw-side-note">
+            不重复模式下，抽过的名字不会再出现
+          </p>
+        </aside>
       </div>
     </main>
 

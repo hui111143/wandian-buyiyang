@@ -156,6 +156,12 @@ try {
     await sleep(400);
   }
 
+  // 可选：在交互前执行一段脚本（填表、切换模式等），顺序在 click 之前
+  if (args.eval) {
+    await evaluate(String(args.eval));
+    await sleep(Number(args.wait || 400));
+  }
+
   // 可选：依次点击若干元素（用 | 分隔），用于展开面板、生成并收藏等场景
   if (args.click) {
     const selectors = String(args.click).split('|').filter(Boolean);
