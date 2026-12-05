@@ -238,8 +238,10 @@ function switchWheel(id) {
   if (state.spinning) return;
   if (id === state.current.id) return;
 
-  // 自动保存失败就停在这里：切走了用户会以为改动已经存好
-  if (!autoSaveIfNeeded()) return;
+  // 有未保存的修改就先处理：存不下去（内容不完整或写入失败）时停下来，
+  // 否则下面的 loadWheel 会把这些编辑直接覆盖掉
+  const autoSave = autoSaveIfNeeded();
+  if (autoSave === 'incomplete' || autoSave === 'failed') return;
 
   clearShareParam();
 
@@ -258,20 +260,41 @@ function switchWheel(id) {
 }
 
 /**
- * 切换前把当前已保存转盘的改动写回去。
- * @returns {boolean} true = 可以继续切换；false = 写入失败，调用方必须中止切换
+ * 切换前处理当前转盘的未保存修改。
+ *
+ * 关键是把「没有修改」「改好了已存下」「改了但存不下去」区分开：
+ * 第三种绝不能当成可以切换，否则用户清空名称、删到只剩一项之后再点别的盘，
+ * 编辑就被 loadWheel 静默冲掉了。
+ *
+ * @returns {'clean'|'saved'|'incomplete'|'failed'}
+ *   clean      没有未保存的修改，直接放行
+ *   saved      有修改，且已成功写入，放行
+ *   incomplete 有修改但内容不满足保存条件，必须阻止切换（已提示）
+ *   failed     有修改但写入失败，必须阻止切换（已提示）
  */
 function autoSaveIfNeeded() {
-  if (!state.dirty || !isSaved(state.current.id)) return true;
+  if (!state.dirty) return 'clean';
+  // 示例盘本来就不落盘，编辑后切走属于既有行为
+  if (!isSaved(state.current.id)) return 'clean';
 
   const options = cleanOptions();
   const name = store.normalizeName(els.name.value);
-  // 内容还不完整（没名字、少于 2 项、有空白项）时不自动保存，
-  // 这类编辑本来就不会落盘，按原行为直接放行
-  if (!name || options.length < 2 || options.length !== state.current.options.length) return true;
+
+  if (!name) {
+    toastError('名称还是空的，先补个名字再切换，不然这次改动会丢');
+    return 'incomplete';
+  }
+  if (options.length !== state.current.options.length) {
+    toastError('还有空白选项，先填好或删掉再切换');
+    return 'incomplete';
+  }
+  if (options.length < 2) {
+    toastError('至少要 2 个有效选项，先补一个再切换');
+    return 'incomplete';
+  }
 
   const target = state.wheels.find((item) => item.id === state.current.id);
-  if (!target) return true;
+  if (!target) return 'clean';
 
   // 先拼出新数组，写成功之前不动 state.wheels
   const nextWheels = state.wheels.map((item) =>
@@ -283,13 +306,13 @@ function autoSaveIfNeeded() {
   const saved = store.persistWheels(nextWheels);
   if (!saved.ok) {
     toastError(`${storageMessage(saved.error)}。改动还在，处理好存储再切换`);
-    return false;
+    return 'failed';
   }
 
   state.wheels = nextWheels;
   state.current.name = name;
   state.dirty = false;
-  return true;
+  return 'saved';
 }
 
 /* ---------------------------------------------------------------- 选项 */

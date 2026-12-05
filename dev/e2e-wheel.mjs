@@ -273,6 +273,35 @@ const storageSnapshot = () =>
 
 /* ---------------------------------------------------------------- 主流程 */
 
+/**
+ * 切到「自动保存测试名」并重置成固定起点：名称不变、选项固定为 甲 / 乙。
+ * 不依赖前面用例留下的选项数量，避免测试之间互相耦合。
+ */
+async function prepareSavedWheel() {
+  await cdp.eval(`(() => {
+    const tab = [...document.querySelectorAll('.wheel-tab')]
+      .find((node) => node.textContent.trim() === '自动保存测试名');
+    if (tab) tab.click();
+    return Boolean(tab);
+  })()`);
+  await waitFor(`document.getElementById('wheel-name').value === '自动保存测试名'`);
+
+  await click('#clear-options');
+  await sleep(70);
+  await click('#clear-options');
+  await sleep(150);
+
+  await cdp.eval(`(() => {
+    const input = document.getElementById('option-input');
+    for (const value of ['甲', '乙']) {
+      input.value = value;
+      document.getElementById('options-add').requestSubmit();
+    }
+    return true;
+  })()`);
+  await sleep(150);
+}
+
 let browser = null;
 
 try {
@@ -930,6 +959,151 @@ try {
       `JSON.parse(localStorage.getItem('wdbd:wheel:list') || '[]')[0]?.name ?? ''`,
     );
     equal(savedName, '自动保存测试名', '重试切换时应把改动存下来');
+  });
+
+  /* ---------- S. 名称清空后切换 ---------- */
+  await test('名称清空后切换被阻止，编辑内容不丢', async () => {
+    await prepareSavedWheel();
+
+    await cdp.eval(`(() => {
+      const name = document.getElementById('wheel-name');
+      name.value = '';
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(100);
+
+    await click('.wheel-tab--preset');
+    await sleep(260);
+
+    const blocked = await cdp.eval(`(() => ({
+      name: document.getElementById('wheel-name').value,
+      options: [...document.querySelectorAll('.option-row__input')]
+        .map((node) => node.value.trim()).filter(Boolean).length,
+      current: [...document.querySelectorAll('.wheel-tab')]
+        .filter((node) => node.getAttribute('aria-current') === 'true')
+        .map((node) => node.textContent.trim()),
+      errors: [...document.querySelectorAll('.toast--error')].map((node) => node.textContent.trim()),
+    }))()`);
+
+    equal(blocked.name, '', '名称应保持用户清空后的状态，不能被切换覆盖');
+    equal(blocked.options, 2, '选项不应丢失');
+    assert(
+      blocked.current.includes('自动保存测试名'),
+      `不应切走：${blocked.current.join(' / ')}`,
+    );
+    assert(
+      blocked.errors.some((text) => text.includes('名称')),
+      `应提示名称没填：${blocked.errors.join(' / ')}`,
+    );
+
+    // 补回名称后可以正常切换
+    await cdp.eval(`(() => {
+      const name = document.getElementById('wheel-name');
+      name.value = '自动保存测试名';
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(100);
+    await click('.wheel-tab--preset');
+    await waitFor(`document.getElementById('wheel-name').value === '今天吃什么'`);
+  });
+
+  /* ---------- T. 只剩一个选项后切换 ---------- */
+  await test('删到只剩一个选项后切换被阻止', async () => {
+    await prepareSavedWheel();
+
+    await cdp.eval(`(() => {
+      document.querySelectorAll('.option-row__del')[0].click();
+      return true;
+    })()`);
+    await sleep(140);
+    equal((await optionValues()).length, 1, '应只剩一个选项');
+
+    await click('.wheel-tab--preset');
+    await sleep(260);
+
+    const blocked = await cdp.eval(`(() => ({
+      name: document.getElementById('wheel-name').value,
+      options: [...document.querySelectorAll('.option-row__input')]
+        .map((node) => node.value.trim()).filter(Boolean).length,
+      current: [...document.querySelectorAll('.wheel-tab')]
+        .filter((node) => node.getAttribute('aria-current') === 'true')
+        .map((node) => node.textContent.trim()),
+      errors: [...document.querySelectorAll('.toast--error')].map((node) => node.textContent.trim()),
+    }))()`);
+
+    equal(blocked.name, '自动保存测试名', '名称不应变化');
+    equal(blocked.options, 1, '只剩一个选项的状态应被保留');
+    assert(
+      blocked.current.includes('自动保存测试名'),
+      `不应切走：${blocked.current.join(' / ')}`,
+    );
+    assert(
+      blocked.errors.some((text) => text.includes('2 个')),
+      `应提示至少需要 2 个选项：${blocked.errors.join(' / ')}`,
+    );
+
+    // 补一个选项后可以正常切换
+    await cdp.eval(`(() => {
+      const input = document.getElementById('option-input');
+      input.value = '丙';
+      document.getElementById('options-add').requestSubmit();
+      return true;
+    })()`);
+    await sleep(140);
+    await click('.wheel-tab--preset');
+    await waitFor(`document.getElementById('wheel-name').value === '今天吃什么'`);
+  });
+
+  /* ---------- U. 空白选项后切换 ---------- */
+  await test('留空白选项时切换被阻止', async () => {
+    await prepareSavedWheel();
+
+    await cdp.eval(`(() => {
+      const input = document.querySelectorAll('.option-row__input')[0];
+      input.value = '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(140);
+
+    await click('.wheel-tab--preset');
+    await sleep(260);
+
+    const blocked = await cdp.eval(`(() => ({
+      name: document.getElementById('wheel-name').value,
+      rows: document.querySelectorAll('.option-row__input').length,
+      filled: [...document.querySelectorAll('.option-row__input')]
+        .map((node) => node.value.trim()).filter(Boolean).length,
+      current: [...document.querySelectorAll('.wheel-tab')]
+        .filter((node) => node.getAttribute('aria-current') === 'true')
+        .map((node) => node.textContent.trim()),
+      errors: [...document.querySelectorAll('.toast--error')].map((node) => node.textContent.trim()),
+    }))()`);
+
+    equal(blocked.name, '自动保存测试名', '名称不应变化');
+    equal(blocked.rows, 2, '两行选项都应保留，包括空白那行');
+    equal(blocked.filled, 1, '空白行不应被悄悄填上内容');
+    assert(
+      blocked.current.includes('自动保存测试名'),
+      `不应切走：${blocked.current.join(' / ')}`,
+    );
+    assert(
+      blocked.errors.some((text) => text.includes('空白')),
+      `应提示空白选项：${blocked.errors.join(' / ')}`,
+    );
+
+    // 填回内容后可以正常切换
+    await cdp.eval(`(() => {
+      const input = document.querySelectorAll('.option-row__input')[0];
+      input.value = '甲';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(140);
+    await click('.wheel-tab--preset');
+    await waitFor(`document.getElementById('wheel-name').value === '今天吃什么'`);
   });
 
   /* ---------- R. 达到 20 个上限 ---------- */
