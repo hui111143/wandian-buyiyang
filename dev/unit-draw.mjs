@@ -360,6 +360,60 @@ test('校验：拒绝组数与结果长度不一致', () => {
   );
 });
 
+test('校验：各组人数最多相差 1', () => {
+  // 4 人分 2 组，3 + 1 虽然成员齐全，但分配不均，属于被改过的数据
+  equal(
+    isValidDrawPool(
+      makePool({
+        mode: 'group',
+        groups: 2,
+        groupResult: [['张三', '李四', '王五'], ['赵六']],
+      }),
+    ),
+    false,
+    '3 + 1 应当拒绝',
+  );
+
+  equal(
+    isValidDrawPool(
+      makePool({
+        mode: 'group',
+        groups: 2,
+        groupResult: [['张三', '李四'], ['王五', '赵六']],
+      }),
+    ),
+    true,
+    '2 + 2 应当通过',
+  );
+
+  equal(
+    isValidDrawPool(
+      makePool({
+        items: ['张三', '李四', '王五', '赵六', '钱七'],
+        mode: 'group',
+        groups: 2,
+        groupResult: [['张三', '李四', '王五'], ['赵六', '钱七']],
+      }),
+    ),
+    true,
+    '3 + 2 相差 1，应当通过',
+  );
+});
+
+test('校验：拒绝空组', () => {
+  equal(
+    isValidDrawPool(
+      makePool({
+        mode: 'group',
+        groups: 2,
+        groupResult: [['张三', '李四'], []],
+      }),
+    ),
+    false,
+    '空组会让总数对不上，必须拒绝',
+  );
+});
+
 test('校验：拒绝非法 updatedAt', () => {
   equal(isValidDrawPool(makePool({ updatedAt: Number.NaN })), false);
   equal(isValidDrawPool(makePool({ updatedAt: -1 })), false);

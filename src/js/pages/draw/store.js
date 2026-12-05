@@ -90,6 +90,12 @@ export function isValidDrawPool(value) {
     }
     if (flat.length !== items.length) return false;
     if (new Set(flat).size !== items.length) return false;
+
+    // 人数必须均衡：splitGroups 轮流分配，各组最多相差 1 且不会有空组。
+    // 不满足说明数据被改过，宁可退回空池也不要恢复一个畸形的分组。
+    const sizes = groupResult.map((group) => group.length);
+    if (sizes.some((size) => size === 0)) return false;
+    if (Math.max(...sizes) - Math.min(...sizes) > 1) return false;
   }
 
   /* updatedAt：有限非负数 */
