@@ -1,25 +1,41 @@
 /**
- * 抽签结果卡：待机 / 结果 / 抽完 三块互斥显示
+ * 抽签结果区：待机 / 单个结果 / 抽完 / 分组 四块互斥显示
  * ---------------------------------------------------------------------------
  * 只负责渲染与揭示动画，不碰数据、不碰存储。
+ * 四块由内部 phase 唯一决定，页面通过 getPhase() 判断当前是哪一块，
+ * 避免"某分支顺手切一下"导致状态和显示对不上。
  *
  * 揭示动画的原则：**结果在动画开始前就已确定**，动画里出现的中间名字只是
  * 从候选池里随机取的填充，不会影响最终定格，不存在「停在别处却显示另一个」。
  */
+
+import { renderGroups } from './group-view.js';
 
 const STEP_MS = 45;
 const STEP_COUNT = 10; // 约 450ms
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function createDrawCard({ idle, idleText, result, name, label, empty, emptyText, random }) {
-  /** 当前显示的是哪一块：idle | result | empty */
+export function createDrawCard({
+  idle,
+  idleText,
+  result,
+  name,
+  label,
+  empty,
+  emptyText,
+  groups,
+  groupsGrid,
+  random,
+}) {
+  /** 当前显示的是哪一块：idle | result | empty | groups */
   let phase = 'idle';
 
   function hideAll() {
     idle.hidden = true;
     result.hidden = true;
     empty.hidden = true;
+    groups.hidden = true;
   }
 
   /** 待机态：还没抽，或名单为空 */
@@ -36,6 +52,14 @@ export function createDrawCard({ idle, idleText, result, name, label, empty, emp
     emptyText.textContent = message;
     empty.hidden = false;
     phase = 'empty';
+  }
+
+  /** 分组结果 */
+  function showGroups(list) {
+    hideAll();
+    renderGroups(groupsGrid, list);
+    groups.hidden = false;
+    phase = 'groups';
   }
 
   /** 定格并播放一次弹入 */
@@ -79,5 +103,5 @@ export function createDrawCard({ idle, idleText, result, name, label, empty, emp
     return phase;
   }
 
-  return { showIdle, showExhausted, reveal, getPhase };
+  return { showIdle, showExhausted, showGroups, reveal, getPhase };
 }

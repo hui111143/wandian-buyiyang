@@ -265,6 +265,146 @@
   color: var(--ink-3);
 }
 
+/* ------------------------------------------------------------ 分组控件 */
+
+.draw-groups {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* display: flex 会覆盖 hidden 的 UA 样式，这里显式收紧 */
+.draw-groups[hidden] {
+  display: none;
+}
+
+.draw-groups__label {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.draw-groups__stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--pill);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.draw-groups__btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.draw-groups__btn:hover:not(:disabled) {
+  background: var(--lavender-soft);
+}
+
+.draw-groups__btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+.draw-groups__value {
+  min-width: 26px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+  text-align: center;
+}
+
+/* ------------------------------------------------------------ 分组结果 */
+
+.draw-groups-result {
+  display: flex;
+  flex-direction: column;
+}
+
+.draw-groups-result[hidden] {
+  display: none;
+}
+
+.draw-groups-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 10px;
+  align-content: start;
+  width: 100%;
+}
+
+.draw-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.draw-group--mint {
+  background: linear-gradient(180deg, var(--mint-soft), rgba(255, 255, 255, 0.72) 64%);
+}
+
+.draw-group--lavender {
+  background: linear-gradient(180deg, var(--lavender-soft), rgba(255, 255, 255, 0.72) 64%);
+}
+
+.draw-group--pink {
+  background: linear-gradient(180deg, var(--pink-soft), rgba(255, 255, 255, 0.72) 64%);
+}
+
+.draw-group--butter {
+  background: linear-gradient(180deg, var(--butter-soft), rgba(255, 255, 255, 0.72) 64%);
+}
+
+.draw-group__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.draw-group__name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.draw-group__count {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.draw-group__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.draw-group__item {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  word-break: break-word;
+}
+
 /* ---------------------------------------------------------------- 响应式 */
 
 @media (max-width: 959px) {
@@ -278,6 +418,13 @@
 
   .draw-result__name {
     font-size: 28px;
+  }
+}
+
+/* 窄屏分组结果改成纵向堆叠，避免两列挤在一起 */
+@media (max-width: 599px) {
+  .draw-groups-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

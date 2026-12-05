@@ -50,6 +50,20 @@
             <div class="segmented" role="group" aria-label="抽取模式"></div>
           </div>
 
+          <div class="draw-groups" id="draw-groups" hidden>
+            <span class="draw-groups__label">分成</span>
+            <div class="draw-groups__stepper">
+              <button class="draw-groups__btn" id="group-minus" type="button" aria-label="减少一组">
+                −
+              </button>
+              <output class="draw-groups__value" id="group-count">2</output>
+              <button class="draw-groups__btn" id="group-plus" type="button" aria-label="增加一组">
+                +
+              </button>
+            </div>
+            <span class="draw-groups__label">组</span>
+          </div>
+
           <div class="draw-stage">
             <div class="draw-idle" id="draw-idle">
               <span class="draw-idle__icon" data-icon="ticket"></span>
@@ -63,6 +77,10 @@
 
             <div class="draw-empty" id="draw-empty" hidden>
               <p class="draw-empty__text" id="draw-empty-text">都抽完了</p>
+            </div>
+
+            <div class="draw-groups-result" id="draw-groups-result" hidden aria-live="polite">
+              <div class="draw-groups-grid" id="draw-groups-grid"></div>
             </div>
           </div>
 
@@ -85,11 +103,11 @@
               <dd id="stat-total">0</dd>
             </div>
             <div class="draw-stats__item">
-              <dt>已抽</dt>
+              <dt id="stat-label-drawn">已抽</dt>
               <dd id="stat-drawn">0</dd>
             </div>
             <div class="draw-stats__item">
-              <dt>剩余</dt>
+              <dt id="stat-label-left">剩余</dt>
               <dd id="stat-left">0</dd>
             </div>
           </dl>

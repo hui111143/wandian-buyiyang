@@ -16,8 +16,24 @@
 import { boot } from '../app.js';
 import { randomInt } from '../core/random.js';
 import { toastError, toastSuccess } from '../core/toast.js';
-import { MAX_ITEMS, MAX_NAME_LENGTH, parseNames, pickOne, pickUnique } from './draw/picker.js';
-import { loadPool, savePool, withDrawn, withItems, withMode } from './draw/store.js';
+import {
+  MAX_GROUPS,
+  MAX_ITEMS,
+  MAX_NAME_LENGTH,
+  parseNames,
+  pickOne,
+  pickUnique,
+  splitGroups,
+} from './draw/picker.js';
+import {
+  loadPool,
+  savePool,
+  withDrawn,
+  withGroupCount,
+  withGroupResult,
+  withItems,
+  withMode,
+} from './draw/store.js';
 import { createDrawCard } from './draw/result-card.js';
 
 boot();
@@ -42,6 +58,10 @@ const els = {
   count: document.getElementById('draw-count'),
   note: document.getElementById('draw-note'),
   modes: document.querySelector('#draw-modes .segmented'),
+  groups: document.getElementById('draw-groups'),
+  groupMinus: document.getElementById('group-minus'),
+  groupPlus: document.getElementById('group-plus'),
+  groupCount: document.getElementById('group-count'),
   pick: document.getElementById('draw-pick'),
   pickLabel: document.getElementById('draw-pick-label'),
   reset: document.getElementById('draw-reset'),
@@ -54,9 +74,13 @@ const els = {
   resultName: document.getElementById('draw-result-name'),
   empty: document.getElementById('draw-empty'),
   emptyText: document.getElementById('draw-empty-text'),
+  groupsResult: document.getElementById('draw-groups-result'),
+  groupsGrid: document.getElementById('draw-groups-grid'),
   statTotal: document.getElementById('stat-total'),
   statDrawn: document.getElementById('stat-drawn'),
   statLeft: document.getElementById('stat-left'),
+  statLabelDrawn: document.getElementById('stat-label-drawn'),
+  statLabelLeft: document.getElementById('stat-label-left'),
 };
 
 const card = createDrawCard({
@@ -67,6 +91,8 @@ const card = createDrawCard({
   label: els.resultLabel,
   empty: els.empty,
   emptyText: els.emptyText,
+  groups: els.groupsResult,
+  groupsGrid: els.groupsGrid,
   random: randomInt,
 });
 
@@ -75,6 +101,7 @@ const card = createDrawCard({
 const MODES = [
   { key: 'repeat', label: '抽一个' },
   { key: 'unique', label: '不重复' },
+  { key: 'group', label: '随机分组' },
 ];
 
 const state = {
@@ -182,19 +209,51 @@ function updateStats() {
   const drawn = validDrawn(items);
   const total = items.length;
   const isUnique = state.pool.mode === 'unique';
+  const isGroup = state.pool.mode === 'group';
 
   els.count.textContent = `共 ${total} 个`;
   els.statTotal.textContent = String(total);
-  els.statDrawn.textContent = isUnique ? String(drawn.length) : '—';
-  els.statLeft.textContent = isUnique ? String(total - drawn.length) : String(total);
 
-  els.reset.disabled = !isUnique || drawn.length === 0;
+  if (isGroup) {
+    const groups = state.pool.groups;
+    const base = Math.floor(total / groups);
+    const rest = total % groups;
 
-  if (isUnique) {
+    els.statLabelDrawn.textContent = '组数';
+    els.statDrawn.textContent = String(groups);
+    els.statLabelLeft.textContent = '每组';
+    els.statLeft.textContent =
+      total === 0 ? '—' : rest === 0 ? String(base) : `${base}–${base + 1}`;
+  } else {
+    els.statLabelDrawn.textContent = '已抽';
+    els.statDrawn.textContent = isUnique ? String(drawn.length) : '—';
+    els.statLabelLeft.textContent = '剩余';
+    els.statLeft.textContent = isUnique ? String(total - drawn.length) : String(total);
+  }
+
+  els.reset.disabled = isGroup || !isUnique || drawn.length === 0;
+
+  if (isGroup) {
+    els.sideNote.textContent = '随机分组只打散名单，不记录已抽';
+  } else if (isUnique) {
     els.sideNote.textContent = '不重复模式下，抽过的名字不会再出现';
   } else {
     els.sideNote.textContent = '抽一个模式下不记录已抽，谁都可能被重复抽到';
   }
+}
+
+/** 组数控件的可用状态与显示 */
+function renderGroupControl() {
+  const isGroup = state.pool.mode === 'group';
+  els.groups.hidden = !isGroup;
+  if (!isGroup) return;
+
+  const total = effectiveItems().length;
+  const max = Math.min(MAX_GROUPS, Math.max(1, total));
+
+  els.groupCount.textContent = String(state.pool.groups);
+  els.groupMinus.disabled = state.pool.groups <= 1;
+  els.groupPlus.disabled = state.pool.groups >= max;
 }
 
 /**
@@ -205,12 +264,23 @@ function renderHint() {
   const items = effectiveItems();
   const empty = items.length === 0;
   const isUnique = state.pool.mode === 'unique';
+  const isGroup = state.pool.mode === 'group';
   const exhausted = isUnique && validDrawn(items).length >= items.length;
 
   if (state.saveError) {
     els.hint.textContent = `${storageMessage(state.saveError)}，点抽签会再试一次`;
   } else if (empty) {
     els.hint.textContent = '先在上面填几个名字，一行一个';
+  } else if (isGroup) {
+    if (state.pool.groups > items.length) {
+      els.hint.textContent = `组数不能超过人数，当前只有 ${items.length} 个人`;
+    } else if (state.pending) {
+      els.hint.textContent = '名单有改动，分组前会先保存';
+    } else if (state.pool.groupResult.length > 0) {
+      els.hint.textContent = `已分成 ${state.pool.groups} 组，改名单或组数会重新分`;
+    } else {
+      els.hint.textContent = `点「开始分组」，把 ${items.length} 个人打散`;
+    }
   } else if (exhausted) {
     els.hint.textContent = '都抽完了，可以重置再来一轮';
   } else if (state.pending) {
@@ -220,6 +290,25 @@ function renderHint() {
   } else {
     els.hint.textContent = '名单只存在这台设备，不会上传';
   }
+}
+
+/** 当前分组结果是否仍然完整覆盖这份名单 */
+function groupsMatchItems(items) {
+  const result = state.pool.groupResult;
+  if (result.length === 0) return false;
+  if (result.length !== state.pool.groups) return false;
+
+  const flat = result.flat();
+  if (flat.length !== items.length) return false;
+
+  const allowed = new Set(items);
+  const seen = new Set();
+  for (const name of flat) {
+    if (!allowed.has(name)) return false;
+    if (seen.has(name)) return false;
+    seen.add(name);
+  }
+  return true;
 }
 
 /**
@@ -234,14 +323,21 @@ function updateControls(options = {}) {
   const items = effectiveItems();
   const empty = items.length === 0;
   const isUnique = state.pool.mode === 'unique';
+  const isGroup = state.pool.mode === 'group';
   const exhausted = isUnique && validDrawn(items).length >= items.length;
+  const groupTooMany = isGroup && state.pool.groups > items.length;
 
-  els.pick.disabled = empty || exhausted || state.animating;
+  els.pick.disabled = empty || exhausted || groupTooMany || state.animating;
 
   if (els.pickLabel) {
-    els.pickLabel.textContent = state.animating ? '抽签中…' : '抽一个';
+    if (state.animating) {
+      els.pickLabel.textContent = isGroup ? '分组中…' : '抽签中…';
+    } else {
+      els.pickLabel.textContent = isGroup ? '开始分组' : '抽一个';
+    }
   }
 
+  renderGroupControl();
   renderHint();
 
   if (keepCard) return;
@@ -255,6 +351,9 @@ function updateControls(options = {}) {
     // 只在卡片当前是空态时才切，正常编辑不会覆盖还站得住的结果卡。
     const left = items.length - validDrawn(items).length;
     card.showIdle(`名单更新了，还剩 ${left} 个没抽过`);
+  } else if (card.getPhase() === 'groups' && !groupsMatchItems(items)) {
+    // 名单还在防抖里没落盘，但已经和现有分组对不上了：先退回待机，别让旧分组看起来还有效
+    card.showIdle('名单变了，重新分一次');
   }
 }
 
@@ -272,6 +371,33 @@ async function pick() {
   const items = state.pool.items;
   if (items.length === 0) {
     toastError('先填几个名字');
+    return;
+  }
+
+  if (state.pool.mode === 'group') {
+    if (state.pool.groups > items.length) {
+      toastError(`组数不能超过人数，当前只有 ${items.length} 个人`);
+      return;
+    }
+
+    const groups = splitGroups(items, state.pool.groups, { random: randomInt });
+    if (!groups) {
+      toastError(`组数不能超过人数，当前只有 ${items.length} 个人`);
+      return;
+    }
+
+    // 先落盘，成功之后才渲染：写失败时页面上不会出现分组
+    const nextPool = withGroupResult(state.pool, groups);
+    const saved = savePool(nextPool);
+    if (!saved.ok) {
+      toastError(storageMessage(saved.error));
+      return;
+    }
+
+    state.pool = nextPool;
+    updateStats();
+    updateControls();
+    card.showGroups(groups);
     return;
   }
 
@@ -333,9 +459,49 @@ function selectMode(key) {
   renderModes();
   updateStats();
   updateControls();
+
+  if (key === 'group') {
+    // 上一次的分组结果如果还和当前名单对得上，切回来照样能看
+    if (groupsMatchItems(effectiveItems())) {
+      card.showGroups(state.pool.groupResult);
+    } else {
+      card.showIdle('随机分组：选好组数，点「开始分组」');
+    }
+    return;
+  }
+
   card.showIdle(
     key === 'unique' ? '不重复模式：抽过的不会再出现' : '抽一个模式：每次都是全新的随机',
   );
+}
+
+/**
+ * 调整分组数量。组数变化会让旧分组结果作废（withGroupCount 负责清空），
+ * 所以这里必须把卡片退回待机，不能让用户以为旧分组还有效。
+ */
+function changeGroups(delta) {
+  const items = effectiveItems();
+  const max = Math.min(MAX_GROUPS, Math.max(1, items.length));
+  const next = Math.min(max, Math.max(1, state.pool.groups + delta));
+  if (next === state.pool.groups) return;
+
+  const flushed = flushPending();
+  if (!flushed.ok) {
+    toastError(storageMessage(flushed.error));
+    return;
+  }
+
+  const nextPool = withGroupCount(state.pool, next);
+  const saved = savePool(nextPool);
+  if (!saved.ok) {
+    toastError(storageMessage(saved.error));
+    return;
+  }
+
+  state.pool = nextPool;
+  updateStats();
+  updateControls();
+  card.showIdle(`已改成 ${next} 组，点「开始分组」重新分`);
 }
 
 function reset() {
@@ -405,6 +571,8 @@ function bindEvents() {
   els.input.addEventListener('input', handleInput);
   els.pick.addEventListener('click', pick);
   els.reset.addEventListener('click', reset);
+  els.groupMinus.addEventListener('click', () => changeGroups(-1));
+  els.groupPlus.addEventListener('click', () => changeGroups(1));
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushOnLeave();
@@ -419,10 +587,13 @@ els.input.value = state.pool.items.join('\n');
 updateStats();
 updateControls();
 
-// 上次的进度提示。已经全抽完时不要覆盖 updateControls() 给出的「都抽完了」空态，
-// 否则会显示成「还剩 0 个」，和下面的提示条自相矛盾。
-if (state.pool.items.length > 0) {
+// 上次的分组结果如果和当前名单、组数都对得上，刷新后照常显示
+if (state.pool.mode === 'group' && groupsMatchItems(state.pool.items)) {
+  card.showGroups(state.pool.groupResult);
+} else if (state.pool.items.length > 0) {
   const drawn = validDrawn();
+  // 已经全抽完时不要覆盖 updateControls() 给出的「都抽完了」空态，
+  // 否则会显示成「还剩 0 个」，和下面的提示条自相矛盾。
   if (state.pool.mode === 'unique' && drawn.length > 0 && drawn.length < state.pool.items.length) {
     card.showIdle(`上次已经抽了 ${drawn.length} 个，还剩 ${state.pool.items.length - drawn.length} 个`);
   }
