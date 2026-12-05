@@ -201,6 +201,13 @@
   justify-content: center;
 }
 
+/* 已收藏时的按钮反馈：不靠颜色单独传达，文案同时变成「已收藏」 */
+#inspiration-fav[aria-pressed='true'] {
+  background: var(--pink-soft);
+  border-color: var(--pink);
+  color: var(--pink-deep);
+}
+
 .inspiration-hint {
   font-size: 12.5px;
   line-height: 1.7;
@@ -246,6 +253,25 @@
   color: var(--ink-3);
 }
 
+.inspiration-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+  cursor: pointer;
+  user-select: none;
+}
+
+.inspiration-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--lavender-deep);
+  cursor: pointer;
+}
+
 .favorites-list {
   display: flex;
   flex-direction: column;
@@ -266,10 +292,12 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
+  width: 100%;
   padding: 10px 12px;
   border-radius: var(--r-sm);
   background: rgba(255, 255, 255, 0.7);
   border: 1px solid var(--line);
+  font: inherit;
   font-size: 13px;
   line-height: 1.7;
   color: var(--ink-2);

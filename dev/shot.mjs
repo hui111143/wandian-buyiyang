@@ -156,12 +156,13 @@ try {
     await sleep(400);
   }
 
-  // 可选：点击任意元素一次（灵感页生成、展开面板等场景）
+  // 可选：依次点击若干元素（用 | 分隔），用于展开面板、生成并收藏等场景
   if (args.click) {
-    await evaluate(
-      `document.querySelector(${JSON.stringify(String(args.click))})?.click()`,
-    );
-    await sleep(Number(args.wait || 500));
+    const selectors = String(args.click).split('|').filter(Boolean);
+    for (const selector of selectors) {
+      await evaluate(`document.querySelector(${JSON.stringify(selector)})?.click()`);
+      await sleep(Number(args.wait || 400));
+    }
   }
 
   if (full) {
