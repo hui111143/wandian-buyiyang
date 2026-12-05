@@ -293,6 +293,14 @@ function autoSaveIfNeeded() {
     return 'incomplete';
   }
 
+  // 自动保存同样不能绕过重复校验，否则重复项会被直接写进存储
+  const duplicate = store.findDuplicateOption(state.current.options);
+  if (duplicate) {
+    setOptionsError(`「${duplicate}」重复了，改一下才能切换`);
+    toastError(`存在重复选项「${duplicate}」，请修改后再切换`);
+    return 'incomplete';
+  }
+
   const target = state.wheels.find((item) => item.id === state.current.id);
   if (!target) return 'clean';
 
@@ -311,6 +319,8 @@ function autoSaveIfNeeded() {
 
   state.wheels = nextWheels;
   state.current.name = name;
+  // 存储里存的是清洗后的选项，内存跟着对齐，避免两边不一致
+  state.current.options = [...options];
   state.dirty = false;
   return 'saved';
 }

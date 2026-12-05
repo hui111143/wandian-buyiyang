@@ -1106,6 +1106,97 @@ try {
     await waitFor(`document.getElementById('wheel-name').value === '今天吃什么'`);
   });
 
+  /* ---------- V. 重复选项时禁止自动保存 ---------- */
+  await test('重复选项时禁止自动保存和切换', async () => {
+    await prepareSavedWheel();
+
+    const storedBefore = await cdp.eval(
+      `JSON.parse(localStorage.getItem('wdbd:wheel:list') || '[]')[0].options`,
+    );
+    equal(JSON.stringify(storedBefore), JSON.stringify(['甲', '乙']), '起点应是两个唯一选项');
+
+    // 把第二个改成和第一个一样
+    await cdp.eval(`(() => {
+      const input = document.querySelectorAll('.option-row__input')[1];
+      input.value = '甲';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(150);
+
+    await click('.wheel-tab--preset');
+    await sleep(280);
+
+    const blocked = await cdp.eval(`(() => ({
+      name: document.getElementById('wheel-name').value,
+      values: [...document.querySelectorAll('.option-row__input')]
+        .map((node) => node.value.trim()).filter(Boolean),
+      current: [...document.querySelectorAll('.wheel-tab')]
+        .filter((node) => node.getAttribute('aria-current') === 'true')
+        .map((node) => node.textContent.trim()),
+      stored: JSON.parse(localStorage.getItem('wdbd:wheel:list') || '[]')[0].options,
+      errors: [...document.querySelectorAll('.toast--error')].map((node) => node.textContent.trim()),
+    }))()`);
+
+    equal(blocked.name, '自动保存测试名', '不应切走');
+    equal(
+      JSON.stringify(blocked.values),
+      JSON.stringify(['甲', '甲']),
+      '重复的编辑内容应保留在页面上',
+    );
+    assert(
+      blocked.current.includes('自动保存测试名'),
+      `不应切走：${blocked.current.join(' / ')}`,
+    );
+    equal(
+      JSON.stringify(blocked.stored),
+      JSON.stringify(['甲', '乙']),
+      'LocalStorage 里应还是原来的唯一选项',
+    );
+    assert(
+      blocked.errors.some((text) => text.includes('重复')),
+      `应提示存在重复选项：${blocked.errors.join(' / ')}`,
+    );
+  });
+
+  /* ---------- W. 修正重复后恢复切换 ---------- */
+  await test('修正重复选项后可以正常切换并保存', async () => {
+    // 承接上一项：页面在「自动保存测试名」，选项是 甲 / 甲
+    await cdp.eval(`(() => {
+      const input = document.querySelectorAll('.option-row__input')[1];
+      input.value = '丙';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(150);
+
+    await click('.wheel-tab--preset');
+    await waitFor(`document.getElementById('wheel-name').value === '今天吃什么'`);
+
+    const stored = await cdp.eval(
+      `JSON.parse(localStorage.getItem('wdbd:wheel:list') || '[]')[0].options`,
+    );
+    equal(
+      JSON.stringify(stored),
+      JSON.stringify(['甲', '丙']),
+      '自动保存应写入修正后的选项',
+    );
+
+    // 重新打开原盘，确认存下来的就是修正后的内容
+    await cdp.eval(`(() => {
+      const tab = [...document.querySelectorAll('.wheel-tab')]
+        .find((node) => node.textContent.trim() === '自动保存测试名');
+      if (tab) tab.click();
+      return Boolean(tab);
+    })()`);
+    await waitFor(`document.getElementById('wheel-name').value === '自动保存测试名'`);
+    equal(
+      JSON.stringify(await optionValues()),
+      JSON.stringify(['甲', '丙']),
+      '重新打开应是修正后的选项',
+    );
+  });
+
   /* ---------- R. 达到 20 个上限 ---------- */
   await test('已存 20 个转盘时不能静默挤掉旧盘', async () => {
     const seeds = Array.from({ length: 20 }, (_, index) => ({
