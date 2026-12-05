@@ -121,7 +121,12 @@ function storageMessage(error) {
 }
 
 function emptyMessage() {
-  if (state.onlyFavorites) return '还没有收藏，先随便抽几条看看';
+  if (state.onlyFavorites) {
+    // 「一条收藏都没有」和「这个分类下没有收藏」是两回事，文案要分开，
+    // 否则明明有收藏却提示「还没有收藏」，用户会以为数据丢了
+    if (state.favorites.length === 0) return '还没有收藏，先随便抽几条看看';
+    return '这个分类下还没有收藏，换个分类看看';
+  }
   return '这个分类暂时没有内容，换个分类试试';
 }
 
@@ -199,9 +204,13 @@ function updateControls() {
       ? `正在只看收藏（${state.favorites.length} 条）`
       : '不喜欢就再来一条，喜欢就收藏起来';
   } else if (state.phase === 'empty') {
-    els.hint.textContent = state.onlyFavorites
-      ? '收藏是空的，先回全部抽几条'
-      : '换个分类，或者回到全部看看';
+    if (!state.onlyFavorites) {
+      els.hint.textContent = '换个分类，或者回到全部看看';
+    } else if (state.favorites.length === 0) {
+      els.hint.textContent = '收藏是空的，先回全部抽几条';
+    } else {
+      els.hint.textContent = '这个分类下还没有收藏，换个分类看看';
+    }
   } else {
     els.hint.textContent = `5 个分类，${INSPIRATIONS.length} 条小灵感，每个机会均等`;
   }
