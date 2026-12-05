@@ -81,10 +81,14 @@ const state = {
   pool: loadPool(),
   pending: null, // 解析后还没落盘的名单；null 表示内存与存储一致
   animating: false,
+  saveError: null, // 上一次落盘失败的原因；成功后清空，用于常驻提示
 };
 
 let saveTimer = null;
 let saveFailureNotified = false;
+
+/** 输入停顿多久之后尝试落盘 */
+const SAVE_DEBOUNCE_MS = 400;
 
 /* ---------------------------------------------------------------- 工具 */
 
@@ -111,15 +115,26 @@ function validDrawn(items = effectiveItems()) {
  * @returns {{ ok: boolean, error?: string|null }}
  */
 function flushPending() {
+  // 走到这里说明存的是最新名单，原来那次防抖已经没有意义，直接取消，
+  // 避免定时器到点后再跑一遍（虽然那时 pending 已空，但取消掉更明确）
+  window.clearTimeout(saveTimer);
+  saveTimer = null;
+
   if (!state.pending) return { ok: true };
 
   const nextPool = withItems(state.pool, state.pending.items);
   const saved = savePool(nextPool);
-  if (!saved.ok) return { ok: false, error: saved.error };
+  if (!saved.ok) {
+    state.saveError = saved.error;
+    renderHint();
+    return { ok: false, error: saved.error };
+  }
 
   state.pool = nextPool;
   state.pending = null;
+  state.saveError = null;
   saveFailureNotified = false;
+  renderHint();
   return { ok: true };
 }
 
@@ -182,6 +197,31 @@ function updateStats() {
   }
 }
 
+/**
+ * 只刷新提示文案，不碰结果卡。
+ * 单独拆出来是因为防抖保存结束时要更新提示，但那时不能动结果卡。
+ */
+function renderHint() {
+  const items = effectiveItems();
+  const empty = items.length === 0;
+  const isUnique = state.pool.mode === 'unique';
+  const exhausted = isUnique && validDrawn(items).length >= items.length;
+
+  if (state.saveError) {
+    els.hint.textContent = `${storageMessage(state.saveError)}，点抽签会再试一次`;
+  } else if (empty) {
+    els.hint.textContent = '先在上面填几个名字，一行一个';
+  } else if (exhausted) {
+    els.hint.textContent = '都抽完了，可以重置再来一轮';
+  } else if (state.pending) {
+    els.hint.textContent = '名单有改动，抽签前会自动保存';
+  } else if (isUnique) {
+    els.hint.textContent = `还剩 ${items.length - validDrawn(items).length} 个没抽过`;
+  } else {
+    els.hint.textContent = '名单只存在这台设备，不会上传';
+  }
+}
+
 function updateControls() {
   const items = effectiveItems();
   const empty = items.length === 0;
@@ -194,18 +234,12 @@ function updateControls() {
     els.pickLabel.textContent = state.animating ? '抽签中…' : '抽一个';
   }
 
+  renderHint();
+
   if (empty) {
-    els.hint.textContent = '先在上面填几个名字，一行一个';
     card.showIdle('填几个名字，就能开始抽了');
   } else if (exhausted) {
-    els.hint.textContent = '都抽完了，可以重置再来一轮';
     card.showExhausted(`都抽完了，${items.length} 个名字全抽过一遍`);
-  } else if (state.pending) {
-    els.hint.textContent = '名单有改动，抽签前会自动保存';
-  } else if (isUnique) {
-    els.hint.textContent = `还剩 ${items.length - validDrawn(items).length} 个没抽过`;
-  } else {
-    els.hint.textContent = '名单只存在这台设备，不会上传';
   }
 }
 
@@ -309,6 +343,19 @@ function reset() {
   toastSuccess('已重置抽签记录');
 }
 
+/** 400ms 防抖：连续输入只在停下来之后写一次 */
+function scheduleSave() {
+  window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => {
+    saveTimer = null;
+    const result = flushPending();
+    if (!result.ok && !saveFailureNotified) {
+      toastError(storageMessage(result.error));
+      saveFailureNotified = true;
+    }
+  }, SAVE_DEBOUNCE_MS);
+}
+
 function handleInput() {
   const { items, stats } = parseNames(els.input.value);
   state.pending = { items, stats };
@@ -317,14 +364,7 @@ function handleInput() {
   updateStats();
   updateControls();
 
-  window.clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => {
-    const result = flushPending();
-    if (!result.ok && !saveFailureNotified) {
-      toastError(storageMessage(result.error));
-      saveFailureNotified = true;
-    }
-  }, 400);
+  scheduleSave();
 }
 
 /* ---------------------------------------------------------------- 初始化 */
