@@ -431,15 +431,61 @@
 @media (max-width: 480px) {
   .draw-panel,
   .draw-side {
-    padding: 18px;
+    padding: 16px;
   }
 
+  .draw-panel {
+    gap: 10px;
+  }
+
+  /* 手机端首屏必须放得下主按钮：文本域改成固定高度（rows 只在没有 CSS 时兜底），
+     6 行左右的可见高度，粘贴名单和手动输入都够用，且仍可手动拉高 */
   .draw-input {
-    min-height: 120px;
+    height: 150px;
+    min-height: 0;
+  }
+
+  .draw-idle {
+    padding: 18px 16px;
+    gap: 8px;
+  }
+
+  .draw-idle__icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .draw-idle__icon .icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* 结果舞台的 164px 最小高度是按桌面内容定的，手机上内容更矮，收紧后不再把按钮顶下去 */
+  .draw-stage {
+    min-height: 132px;
   }
 
   .draw-result__name {
     font-size: 24px;
+  }
+}
+
+/* 360 一类小屏：再让出一点高度，保证主按钮完整落在底部标签栏上方 */
+@media (max-width: 380px) {
+  .draw-panel {
+    padding: 14px;
+  }
+
+  .draw-input {
+    height: 136px;
+  }
+
+  .draw-stage {
+    min-height: 120px;
+  }
+
+  .draw-idle {
+    padding: 14px;
   }
 }
 

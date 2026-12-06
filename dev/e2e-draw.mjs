@@ -99,11 +99,57 @@ const pool = () =>
     return raw === null ? null : JSON.parse(raw);
   })()`);
 
-const toasts = () =>
-  session.eval(`[...document.querySelectorAll('.toast')].map((n) => n.textContent.trim()).join(' | ')`);
-
 const clearToasts = () =>
   session.eval(`document.querySelectorAll('.toast').forEach((n) => n.remove()); true`);
+
+/**
+ * 确保页面处于前台可见状态。
+ * 后台页面的 setTimeout 会被浏览器节流（先 1s，久了会更长），400ms 防抖会迟到甚至几十秒后才跑，
+ * 依赖「输入后等固定时间读 toast」的用例就会假失败。
+ * 这里用 Page.bringToFront 把标签页提到前台，并把可能被冻结的页面唤回 active。
+ *
+ * 注意：浏览器启动时除了我们连的这个页面，还有一个 about:blank，抢焦点时会把我们挤到后台，
+ * 所以这个动作不能只做一次，轮询里发现变 hidden 要再做一次。
+ */
+async function ensureVisible() {
+  let state = await session.eval(`document.visibilityState`);
+  if (state === 'visible') return state;
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await session.send('Page.bringToFront');
+      await session.send('Page.setWebLifecycleState', { state: 'active' });
+    } catch {
+      /* 老版本内核可能不支持，忽略 */
+    }
+    await sleep(150);
+    state = await session.eval(`document.visibilityState`);
+    if (state === 'visible') return state;
+  }
+  return state;
+}
+
+/** 轮询等待提示出现，返回拼接后的文本；期间发现页面被挤到后台就重新提到前台 */
+async function waitForToast(keyword, timeout = 10000) {
+  const start = Date.now();
+  for (;;) {
+    const text = await session.eval(
+      `[...document.querySelectorAll('.toast')].map((n) => n.textContent.trim()).join(' | ')`,
+    );
+    if (text.includes(keyword)) return text;
+
+    if (Date.now() - start > timeout) {
+      const state = await session.eval(`document.visibilityState`);
+      throw new Error(`等待提示超时（${timeout}ms，页面 ${state}）：${text}`);
+    }
+
+    // 后台标签页的定时器会被节流，这里顺手把页面拉回前台，让挂起的防抖尽快执行
+    const state = await session.eval(`document.visibilityState`);
+    if (state !== 'visible') await ensureVisible();
+
+    await sleep(120);
+  }
+}
 
 const snapshot = () =>
   session.eval(`(() => {
@@ -166,6 +212,8 @@ async function load(nextPool, ready = READY) {
   await goto();
   if (nextPool) await seed(nextPool);
   await goto(PAGE_URL, ready);
+  // 每次加载后都确保页面在前台：后台标签页的定时器会被节流，防抖类断言会假失败
+  await ensureVisible();
 }
 
 const makePool = (overrides = {}) => ({
@@ -416,6 +464,11 @@ try {
   /* ==================================================== 9. 存储失败 */
   await test('存储失败：名单保存失败不产生假成功', async () => {
     await load(makePool({ items: ['旧一', '旧二'], mode: 'repeat' }));
+    const visibility = await ensureVisible();
+    if (visibility !== 'visible') {
+      // 不因此判失败：下面的轮询本身就能覆盖节流，这里只留痕便于排查
+      console.log(`\n[注意] 用例开始时页面仍为 ${visibility}`);
+    }
     await session.eval(`(() => {
       window.__orig = Storage.prototype.setItem;
       Storage.prototype.setItem = function (k, v) {
@@ -429,14 +482,14 @@ try {
     await clearToasts();
 
     await setInput(['新一', '新二', '新三']);
-    await sleep(700);
 
+    // 不再固定 sleep，改成有上限的轮询；后台节流时也能等到
+    const text = await waitForToast('没能保存');
     const s = await snapshot();
-    const text = await toasts();
-    assert(text.includes('没能保存'), `应有保存失败提示：${text}`);
     equal(s.input.split('\n').length, 3, '输入内容没有丢');
     assert(s.hint.includes('没能保存'), `提示条应常驻失败原因：${s.hint}`);
     deepEqual((await pool()).items, ['旧一', '旧二'], '存储没有被改写');
+    assert(text.length > 0, '提示文本不应为空');
 
     await session.eval(`Storage.prototype.setItem = window.__orig; true`);
   });
@@ -444,6 +497,7 @@ try {
   await test('存储失败：分组写入失败不出现假分组', async () => {
     const names = ['甲', '乙', '丙', '丁'];
     await load(makePool({ items: names, mode: 'group', groups: 2 }));
+    await ensureVisible();
     // 名单保存照常成功，只让带分组结果的写入失败
     await session.eval(`(() => {
       window.__orig = Storage.prototype.setItem;
@@ -458,10 +512,9 @@ try {
     await clearToasts();
 
     equal(await click('#draw-pick'), 'ok', '点击开始分组');
-    await sleep(600);
+    const text = await waitForToast('没能保存');
 
     const s = await snapshot();
-    const text = await toasts();
     equal(s.card, 'idle', '页面没有切到分组结果');
     equal(s.groups.length, 0, '没有渲染任何分组卡');
     equal(s.groupsDomCount, 0, '分组卡片容器里没有内容');

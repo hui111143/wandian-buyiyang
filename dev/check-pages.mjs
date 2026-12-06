@@ -42,7 +42,14 @@ const PAGES = [
     title: '幸运抽签',
     active: '幸运抽签',
     // 只校验结构存在；抽取行为由 E2E 负责（dump-dom 不交互）
-    mustInclude: ['id="draw-input"', 'id="draw-result"', 'id="draw-pick"'],
+    mustInclude: [
+      'id="draw-input"',
+      'id="draw-result"',
+      'id="draw-pick"',
+      'id="draw-groups"',
+      'id="draw-groups-result"',
+      'id="draw-groups-grid"',
+    ],
   },
 ];
 

@@ -448,6 +448,17 @@
   }
 }
 
+/* 360 一类小屏：转盘再收一点，主按钮才能完整落在底部标签栏上方 */
+@media (max-width: 380px) {
+  .wheel-stage {
+    padding: 16px 14px 14px;
+  }
+
+  .wheel-canvas-wrap {
+    width: min(100%, 252px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wheel-result.is-pop {
     animation: none;
