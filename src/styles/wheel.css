@@ -459,8 +459,9 @@
   }
 }
 
-/* 短屏（如 375×667）：高度紧张，转盘再小一号，保证主按钮在标签栏之上 */
-@media (max-height: 700px) {
+/* 手机短屏（如 375×667）：高度紧张，转盘再小一号，保证主按钮在标签栏之上。
+   必须同时限定宽度：只写 max-height 会连桌面短窗口一起缩到 208 */
+@media (max-width: 767px) and (max-height: 700px) {
   .wheel-stage {
     padding: 12px 12px 10px;
     gap: 10px;
@@ -468,6 +469,19 @@
 
   .wheel-canvas-wrap {
     width: min(100%, 208px);
+  }
+}
+
+/* 桌面短屏（窗口矮但宽度充足）：画布取中间尺寸，
+   既不套用手机的 208，也不强行回到 420；允许页面正常纵向滚动 */
+@media (min-width: 921px) and (max-height: 700px) {
+  .wheel-stage {
+    padding: 18px 20px 16px;
+    gap: 12px;
+  }
+
+  .wheel-canvas-wrap {
+    width: min(100%, 360px);
   }
 }
 
