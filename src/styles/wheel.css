@@ -459,6 +459,18 @@
   }
 }
 
+/* 短屏（如 375×667）：高度紧张，转盘再小一号，保证主按钮在标签栏之上 */
+@media (max-height: 700px) {
+  .wheel-stage {
+    padding: 12px 12px 10px;
+    gap: 10px;
+  }
+
+  .wheel-canvas-wrap {
+    width: min(100%, 208px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wheel-result.is-pop {
     animation: none;

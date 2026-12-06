@@ -64,3 +64,21 @@
     font-size: 13.5px;
   }
 }
+
+/* 短屏（如 375×667）：垂直空间有限，先把页头留白收紧，
+   让工具页的主操作按钮能落在首屏、不被底部标签栏挡住 */
+@media (max-height: 700px) {
+  .page-head {
+    gap: 8px;
+    padding: 12px 0 8px;
+  }
+
+  /* 徽标和下面的 h1 说的是同一件事，短屏上省掉它 */
+  .page-head__badge {
+    display: none;
+  }
+
+  .page-head__title {
+    font-size: clamp(1.6rem, 4vw, 2rem);
+  }
+}

@@ -489,6 +489,31 @@
   }
 }
 
+/* 短屏（如 375×667）：宽度不够矮但高度紧张，主按钮仍要在标签栏之上 */
+@media (max-height: 700px) {
+  .draw-panel {
+    padding: 12px;
+  }
+
+  .draw-input {
+    height: 108px;
+  }
+
+  .draw-stage {
+    min-height: 96px;
+  }
+
+  .draw-idle {
+    padding: 12px;
+    gap: 6px;
+  }
+
+  .draw-idle__icon {
+    width: 34px;
+    height: 34px;
+  }
+}
+
 /* ------------------------------------------------------------ 减少动态效果 */
 
 [data-motion='reduce'] .draw-result.is-pop .draw-result__name {
