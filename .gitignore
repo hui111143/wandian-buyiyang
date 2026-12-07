@@ -15,3 +15,31 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+
+# ===== 本地诊断与性能测试（仅本机，不上传）=====
+probe.html
+diag.html
+
+# ===== WorkBuddy 本地数据：部署记录、应用凭据、工作日志 =====
+.workbuddy/
+.wbapp_*.genie
+
+# ===== 本地验收 / 排查 / 部署报告（不属于源码）=====
+deployment-report.md
+integration-audit.md
+cleanup-*.md
+recycle-*.md
+recycle-*.txt
+project-disk-inventory.md
+project-top30-files.txt
+wheel-cross-device-diagnosis.md
+stage1-*.txt
+stage2-*.md
+stage3-*.md
+stage4-plan.md
+
+# ===== 验收截图与压缩包 =====
+screenshots/
+*.zip
+stage2-*.txt
